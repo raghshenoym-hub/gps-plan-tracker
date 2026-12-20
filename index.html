@@ -562,11 +562,12 @@ function gpsDrift(di,fix,n){
   const st=DAYS[di].stops;if(n<st[0].min-60||n>st[st.length-1].end+90)return null;
   let lastIdx=-1;st.forEach((s,k)=>{const c=state.checks[s.id];if(c&&c.s==='done')lastIdx=k;});
   const P=[fix.lat,fix.lng],K=111.32,kx=Math.cos(P[0]*Math.PI/180);let best=null;
-  for(let i=Math.max(0,lastIdx);i<Math.min(st.length-1,Math.max(0,lastIdx)+4);i++){
+  for(let i=Math.max(0,lastIdx);i<st.length-1;i++){   /* every remaining leg, so skipped check-ins do not matter */
     const a=st[i].ll,b=st[i+1].ll,bx=(b[1]-a[1])*kx*K,by=(b[0]-a[0])*K,px=(P[1]-a[1])*kx*K,py=(P[0]-a[0])*K,L2=bx*bx+by*by;
     let t=L2>0?(px*bx+py*by)/L2:0;t=Math.max(0,Math.min(1,t));
     const dx=px-t*bx,dy=py-t*by,d=Math.sqrt(dx*dx+dy*dy);
-    if(!best||d<best.d)best={i,t,d,len:Math.sqrt(L2)};
+    const pl=st[i].end+t*(st[i+1].min-st[i].end),score=d+Math.abs(n-pl)/10;  /* prefer the leg whose plan time is near now */
+    if(!best||score<best.score)best={i,t,d,len:Math.sqrt(L2),score};
   }
   if(!best||best.d>30)return {off:true,d:best?best.d:null};
   const a=st[best.i],b=st[best.i+1],da=hav(P,a.ll)*1000,db=hav(P,b.ll)*1000;
