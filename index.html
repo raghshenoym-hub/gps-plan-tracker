@@ -222,6 +222,7 @@ li.row.opt .nm::after{content:"optional";margin-left:8px;font:600 11px var(--f-b
 </style>
     <section class="card tl-card" style="margin-top:0">
       <div class="tl-head" id="tlhead"></div>
+      <div id="routebox"></div>
       <div class="cols"><div>Expected plan</div><div>Actual</div></div>
       <ol class="rows" id="rows"></ol>
       <div id="addbox"></div>
@@ -292,6 +293,17 @@ footer{margin-top:20px;font-size:13px;color:var(--mut)}
 .picked{margin-top:10px;padding:8px 10px;border-left:4px solid var(--accent);background:rgba(0,0,0,.04);border-radius:6px}
 .rmlist{margin-top:10px;font-size:14px}.rmitem{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 .rmrow{margin-top:6px}.rm{font-size:13px;color:#a33}
+
+.routes{margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.ropt{border:1px solid var(--line);border-radius:10px;margin:8px 0;padding:0 10px;background:var(--card)}
+.ropt.cur{border-color:var(--accent);border-width:2px}
+.ropt summary{display:flex;justify-content:space-between;gap:8px;align-items:center;min-height:48px;cursor:pointer;list-style:none}
+.ropt summary::-webkit-details-marker{display:none}
+.ropt .rmeta{display:flex;gap:12px;flex-wrap:wrap;font-size:14px;margin:2px 0 6px}
+.ropt .rcols{display:grid;grid-template-columns:1fr;gap:6px}
+.ropt .rh{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;opacity:.7;margin:6px 0 2px}
+.ropt ul{margin:0 0 8px;padding-left:18px;font-size:14px}
+.ropt .btn{margin:4px 0 10px}
 </style>
   <section class="card data" id="data">
     <h3>Trip data</h3>
@@ -322,12 +334,7 @@ const hhmm=s=>{const p=s.split(':');return (+p[0])*60+(+p[1])};
 const TYPE={go:'Drive',break:'Break',see:'See',eat:'Eat',stay:'Stay'};
 function S(t,type,name,place,dur,lat,lng,q,note,fl){return {t,type,name,place,dur,ll:[lat,lng],q,note:note||'',opt:/o/.test(fl||''),key:/k/.test(fl||''),dl:/d/.test(fl||'')};}
 const BLR=[12.9716,77.5946];
-const DAYS=[
-{dow:'Wed',date:'23 Dec',title:'Bengaluru to Munnar',pdf:'475 km, about 9.0 h',
- stay:'Kurinji Wanderlust Resort, Munnar. 2 Deluxe Rooms. Pay at property: Rs 9,582 (Rs 1,000 advance already paid). Breakfast not included.',
- diff:'Your PDF has arrival at 12:30. This plan uses 14:45 in Munnar town because 475 km with ghat roads and five stops rarely fits in 9 hours. Change nothing if you do reach earlier; the app will show you as ahead.',
- warn:['The ghat after Theni is narrow. Plan to be through it before dark.','Fill the tank and buy water at Theni.'],
- stops:[
+const D1B=[
  S('03:00','go','Depart Bengaluru','Home',0,12.9716,77.5946,'Bengaluru, Karnataka','Check FASTag and tyre pressure the night before. Swap drivers every 2 to 3 hours.'),
  S('05:30','break','Tea and driver swap','Krishnagiri',15,12.5266,78.2130,'Krishnagiri, Tamil Nadu','Short stop. Keep it under 15 minutes.'),
  S('07:30','eat','Breakfast: A2B or Saravana Bhavan','Salem to Dindigul highway',40,11.2200,78.1700,'A2B Adyar Ananda Bhavan Namakkal','Any A2B or Saravana Bhavan on the highway works. Idli, vada, pongal, filter coffee.'),
@@ -336,6 +343,25 @@ const DAYS=[
  S('13:45','see','Bodi Ghat viewpoint','Bodimettu side',15,9.9800,77.2200,'Bodi Ghat View Point Munnar','Photo stop only if you are within 20 minutes of plan.','o'),
  S('14:45','eat','Lunch: Rapsy Restaurant','Munnar main bazaar',60,10.0889,77.0595,'Rapsy Restaurant Munnar','Try Kerala parotta, appam, chicken curry and biryani. Alternative: Rochas Restaurant.'),
  S('16:00','stay','Check in: Kurinji Wanderlust Resort','Munnar, 2.2 km from the centre',30,10.0870,77.0640,'Kurinji Wanderlust Resort Munnar','Two Deluxe Rooms.','k'),
+ S('16:45','see','Munnar Rose Garden','9 minutes from the resort',45,10.0800,77.0650,'Rose Garden Munnar','Quiet late-afternoon stroll. Lockhart Gap viewpoint is the next quiet option if energy is left.','o'),
+ S('19:30','eat','Dinner: Copper Castle Restaurant','Near Munnar Colony Road',60,10.0905,77.0610,'Copper Castle Restaurant Munnar','Or in-room dining at the resort. Early night, tomorrow starts at 07:15.')
+];
+const DAYS=[
+{dow:'Wed',date:'23 Dec',title:'Bengaluru to Munnar',pdf:'475 km, about 9.0 h',
+ stay:'Kurinji Wanderlust Resort, Munnar. 2 Deluxe Rooms. Pay at property: Rs 9,582 (Rs 1,000 advance already paid). Breakfast not included.',
+ diff:'Your PDF has arrival at 12:30. This plan uses 14:45 in Munnar town because 475 km with ghat roads and five stops rarely fits in 9 hours. Change nothing if you do reach earlier; the app will show you as ahead.',
+ warn:['The ghat after Theni is narrow. Plan to be through it before dark.','Fill the tank and buy water at Theni.'],
+ stops:[
+ S('03:00','go','Depart Bengaluru','Home',0,12.9716,77.5946,'Bengaluru, Karnataka','Check FASTag and tyre pressure the night before. Swap drivers every 2 to 3 hours. Take the Electronic City elevated expressway to NH 44 for Hosur.'),
+ S('04:30','break','Fuel and tea: Krishnagiri','NH 44, Krishnagiri',15,12.5266,78.2130,'Krishnagiri, Tamil Nadu','Fill the tank to full here, first driver swap. Next big towns with pumps are Salem and Perundurai.'),
+ S('06:30','eat','Breakfast near Salem: Saravana Bhavan or A2B','Salem bypass, NH 44',45,11.6643,78.1460,'A2B Adyar Ananda Bhavan Salem','Idli, vada, pongal, filter coffee. Any A2B or Saravana Bhavan on the highway works. Pin is approximate, so pick one with parking on your side of the divided highway.'),
+ S('08:35','go','Perundurai, stay on NH 544 towards Avinashi','Bhavani, Perundurai',0,11.2750,77.5800,'Perundurai, Tamil Nadu','Passing point. Optional: leave NH 544 here for Kangeyam and Dharapuram to Udumalpet. It skips the Tiruppur traffic but is a plain two-lane road.'),
+ S('09:30','break','Tea, snack and driver swap: Mani Inn Highway Restaurant','Perumanallur, NH 544',30,11.1500,77.3000,'Mani Inn Highway Restaurant Perumanallur','Family friendly highway restaurant with veg and non-veg. Pin is approximate. Last good facilities before the hills.'),
+ S('10:20','go','Avinashi: turn left onto SH 166 towards Palladam and Udumalpet','Avinashi',0,11.1930,77.2680,'Avinashi, Tamil Nadu','Passing point. Leave the Coimbatore highway here. About 80 km of two-lane town road to Udumalpet.'),
+ S('12:00','eat','Lunch and last fuel: Udumalpet','Udumalpet town',60,10.5860,77.2480,'Udumalpet, Tamil Nadu','Fill the tank completely here. I could not confirm any pump on the forest road to Munnar. Pick a busy meals hotel near the bus stand for a banana-leaf lunch.'),
+ S('13:45','go','Chinnar check post, drive slow, no stopping in the forest','Chinnar Wildlife Sanctuary, SH 17',0,10.3300,77.1700,'Chinnar Check Post','Expect about 10 minutes for vehicle entry registration. Daylight only: cross by 16:30. Elephants, bison and deer use this road. No plastic or feeding.','d'),
+ S('14:40','see','Marayoor sandalwood forest and dolmens','Marayoor',20,10.2790,77.1590,'Marayoor Sandalwood Forest','Short stretch of natural sandalwood forest. Skip it if you are more than 30 minutes behind.','o'),
+ S('16:00','stay','Check in: Kurinji Wanderlust Resort','Munnar, 2.2 km from the centre',30,10.0870,77.0640,'Kurinji Wanderlust Resort Munnar','Two Deluxe Rooms. Tea and snacks at Rapsy or in the resort.','k'),
  S('16:45','see','Munnar Rose Garden','9 minutes from the resort',45,10.0800,77.0650,'Rose Garden Munnar','Quiet late-afternoon stroll. Lockhart Gap viewpoint is the next quiet option if energy is left.','o'),
  S('19:30','eat','Dinner: Copper Castle Restaurant','Near Munnar Colony Road',60,10.0905,77.0610,'Copper Castle Restaurant Munnar','Or in-room dining at the resort. Early night, tomorrow starts at 07:15.')
  ]},
@@ -452,9 +478,82 @@ const DAYS=[
  ]}
 ];
 DAYS.forEach((d,di)=>{d.i=di;d.t0=dayStart(di);d.stops.forEach((s,k)=>{s.id='d'+(di+1)+'s'+(k+1);s.day=di;s.k=k;s.min=d.t0+hhmm(s.t);s.end=s.min+s.dur;});d.key=d.stops.find(s=>s.key)||d.stops[d.stops.length-1];});
-const STOPS={};DAYS.forEach(d=>d.stops.forEach(s=>STOPS[s.id]=s));
+DAYS[0].stops.forEach(s=>{s.id='d1as'+(s.k+1);});
+D1B.forEach((s,k)=>{s.id='d1s'+(k+1);s.day=0;s.k=k;s.min=DAYS[0].t0+hhmm(s.t);s.end=s.min+s.dur;});
+const STOPS={};DAYS.forEach(d=>d.stops.forEach(s=>STOPS[s.id]=s));D1B.forEach(s=>STOPS[s.id]=s);
 /* ===== Edit the plan on the road: add, remove, restore stops. Rides in the same synced check-in data (keys start with ~) ===== */
-const BASE=DAYS.map(d=>d.stops.slice());
+const BASE0=DAYS.map(d=>d.stops.slice());
+const ORIG=DAYS.map(d=>({pdf:d.pdf,diff:d.diff,warn:d.warn}));
+const D9B=[
+ S('09:00','go','Depart Royal Plaza City','Kozhikode',0,11.2540,75.7780,'Royal Plaza City Pavamani Road Kozhikode','Route B: via Kalpetta, Mananthavady, Kutta, Gonikoppal and Hunsur. Avoids Bandipur, so there is no night ban.'),
+ S('11:45','break','Tea break and fuel: Kalpetta','Kalpetta, Wayanad',20,11.6103,76.0830,'Kalpetta Wayanad','Fill the tank. Next big towns are Mananthavady and Gonikoppal.'),
+ S('13:00','eat','Lunch: Mananthavady','Mananthavady',50,11.8010,76.0040,'Mananthavady Wayanad restaurants','Pick a busy meals or biryani place. I could not verify a specific restaurant here.'),
+ S('15:15','break','Tea and restroom: Gonikoppal','Gonikoppal, Kodagu',20,12.1740,75.9340,'Gonikoppal Karnataka','Road from Mananthavady via Kutta is narrow and bumpy in places. Daylight is best.'),
+ S('16:30','go','Hunsur, continue to Mysuru','Hunsur',0,12.3030,76.2890,'Hunsur Karnataka','Passing point.'),
+ S('18:00','go','Mysuru, join the expressway to Bengaluru','Mysuru',0,12.2958,76.6394,'Mysuru Karnataka','Passing point. New Year Eve evening traffic is likely on the expressway.'),
+ S('19:00','break','Evening tea: Maddur Tiffanys or Shivalli Tiffin Room','Bengaluru-Mysuru Expressway',25,12.5850,77.0450,'Maddur Tiffany\'s','Last stop. Hot tea and vada.'),
+ S('21:00','stay','Arrive home, Bengaluru','Home',0,12.9716,77.5946,'Bengaluru, Karnataka','Trip complete.','k')
+];
+D9B.forEach((s,k)=>{s.id='d9bs'+(k+1);s.day=8;s.k=k;s.min=dayStart(8)+hhmm(s.t);s.end=s.min+s.dur;});
+const ROUTEINFO={0:{def:'A',routes:{
+ A:{title:'Route A: Salem, Perundurai, Udumalpet, Chinnar, Marayoor',tag:'Shortest, our default',km:'About 480 km',time:'About 10 h driving, 12 h with stops',stops:BASE0[0],
+  pdf:'About 480 km, 10 h driving',
+  diff:'Shortest valid route for a 03:00 start: about 480 km, four and six lane to Avinashi, then a two-lane road and 90 km of hill forest to Munnar. You cross the forest section in daylight. Your PDF said 475 km and 12:30 arrival; with stops and the hill road plan on about 16:00.',
+  warn:['Cross Chinnar by 16:30 at the latest. If you reach Udumalpet after 15:30, call me and switch to a night in Udumalpet or Pollachi.','The forest stretch has elephants and bison. Do not stop or feed animals.','Fill the tank fully at Udumalpet. I found no confirmed pump on the forest road.'],
+  pros:['Shortest distance, mostly highway.','Scenic hill and forest drive, good chance of wildlife.','No narrow ghat hairpins like Bodimettu.'],
+  cons:['The last 90 km is forest and hill road, daylight only.','Two-lane town road between Avinashi and Udumalpet is slow.','Sources disagree on a night closure at Chinnar. Our timing avoids it.'],
+  tips:['Fuel: Krishnagiri 04:30, top up at Salem if under half, last full fill Udumalpet.','Food: breakfast near Salem, tea and snacks at Mani Inn Perumanallur, lunch in Udumalpet.','Toll: about Rs 600 to 750 one way on FASTag, Attibele about Rs 130.','Variant: from Perundurai go via Kangeyam and Dharapuram to skip Tiruppur traffic.']},
+ B:{title:'Route B: Salem, Dindigul, Theni, Bodimettu',tag:'Longer, our earlier plan',km:'About 510 to 550 km',time:'About 11 h driving, 13 h with stops',stops:D1B,
+  pdf:'About 510 to 550 km, 11 h driving',
+  diff:'Longer by about 30 to 70 km but mostly four-lane highway to Theni. The last 50 km up the Bodimettu ghat is narrow and winding. Best if you also want Thekkady or Kumily later.',
+  warn:['The ghat after Theni is narrow. Plan to be through it before dark.','Fill the tank and buy water at Theni.'],
+  pros:['Good four-lane highway to Dindigul and Theni.','Easy fuel and food at big towns.'],
+  cons:['30 to 70 km longer than Route A.','Narrow Bodimettu ghat with elephants after dark.','Gap Road landslips are common in the rainy season, so check before you go.'],
+  tips:['Fuel: Krishnagiri, Dindigul, then fill at Theni before the ghat.','Food: A2B or Saravana Bhavan on the Salem to Dindigul stretch, Theni for biryani or meals.']},
+ C:{title:'Route C: Mysuru, Bandipur, Ooty, Coimbatore (not recommended)',tag:'For reference only',km:'About 560 to 580 km',time:'About 12 to 13 h',info:true,
+  pros:['Scenic, but only if you want Mysuru or Ooty.'],cons:['Bandipur is closed to night traffic, so a 03:00 start does not work.','Long and slow. Longest of all options.'],tips:[]}
+}}};
+D9B.forEach(s=>STOPS[s.id]=s);
+const NA=(t,tag,km,time,pros,cons,tips,info)=>({title:t,tag,km,time,pros,cons,tips:tips||[],info:!!info});
+ROUTEINFO[1]={def:'A',routes:{A:Object.assign(NA('Planned route: Munnar, Eravikulam, Anachal, Selliampara','Planned','About 15 km','35 min transfer plus sights',
+  ['Short day with time for Eravikulam.','Christmas Eve dinner at the resort, no night driving.'],
+  ['An Oct 2026 report says a boulder fall closed the Adimali to Munnar road and traffic was diverted via Iruttukanam, Anachal and Second Mile. Check the status on 23 Dec.','Idukki restricts movement inside plantations next to forest from 18:00 to 06:00. Main roads stay open, but be at the resort before dusk.'],
+  ['Fuel: fill up in Munnar before leaving, Selliampara is a small place.','Food: breakfast in Munnar town, lunch on the Anachal road.']),{stops:BASE0[1]})}};
+ROUTEINFO[2]={def:'A',routes:{
+ A:Object.assign(NA('Route A: Kattappana, Kuttikkanam, Elappara, Vagamon','Our default','About 94 km','About 3.5 h with the lunch stop',
+  ['Well connected road, one cab operator quotes 94 km and 3.5 h.','Kattappana is a big town for fuel and lunch.'],
+  ['Hill roads with bends. Keep the drive in daylight.','Distances quoted online run from 65 to 94 km depending on the road, so check live in Maps.'],
+  ['Fuel: top up at Kattappana. Sources list pumps at Munnar, Udumbanchola and Elappara.','Food: lunch at Kattappana (Hotel Park Residency or Thalassery Kitchen).']),{stops:BASE0[2]}),
+ B:NA('Route B: Pooppara, Udumbanchola, Elappara','Possibly shorter','About 65 km (one source)','2.5 to 3 h (one source)',
+  ['One travel blog calls this the preferred road and says it avoids heavy traffic.'],['I could not confirm the distance or the road condition. Compare with Google Maps before choosing it.'],[],true),
+ C:NA('Route C: Thodupuzha, Moolamattom, Vagamon','Not recommended','Longer','',
+  [],['A Dec 2025 report says the two Thodupuzha to Vagamon roads are narrow, unwidened and have poor visibility from thickets.'],[],true)}};
+ROUTEINFO[3]={def:'A',routes:{
+ A:Object.assign(NA('Route A: Kuttikkanam, Mundakayam, Pathanamthitta, Adoor, Kottarakkara','Shortest, our default','About 141 to 148 km','About 2.5 to 3 h driving, 5 h with stops',
+  ['Map apps show 141 to 148 km, about 30 km less than going through Kottayam.','Passes Adoor, so the planned lunch stop is on the way.'],
+  ['Your PDF says 160 km and 5 h. Allow 5 h with lunch.','Hill roads at the start, then busy town roads near Kottarakkara.'],
+  ['Fuel: Kuttikkanam or Mundakayam, then Pathanamthitta or Adoor.','Food: lunch in Adoor (Wyte Portico or Salkara).']),{stops:BASE0[3]}),
+ B:NA('Route B: Erattupetta, Kottayam, MC Road (SH 1), Chengannur, Adoor','Longer, wider road','About 175 km','About 3.5 h driving',
+  ['MC Road is a wide main road with many restaurants and fuel stops.'],['About 30 km longer. Vagamon to Kottayam is 62 km and Kottayam to Varkala is 115 km.'],['Food: many restaurants on MC Road. Lunch at Adoor still works.'],true)}};
+ROUTEINFO[5]={def:'A',routes:{A:Object.assign(NA('Planned route: NH 66 via Kollam, Karunagappally, Haripad','Only sensible road','About 115 km','About 3 h',
+  ['One main road, the Kollam bypass is open.'],['NH 66 six-laning was reported 84% complete with some stretches due until 2028, so expect diversions and one-way service roads.'],
+  ['Fuel: Kollam or Karunagappally before Haripad.','Food: tea at Haripad as planned, lunch in Alappuzha.']),{stops:BASE0[5]})}};
+ROUTEINFO[6]={def:'A',routes:{
+ A:Object.assign(NA('Route A: NH 66 coast, Cherthala, Kochi, Kodungallur, Chavakkad, Kuttippuram','Our default','About 230 km','About 6 h with stops',
+  ['Stays on one highway, with the lunch stop near Ponnani on the way.','Much of the road is now four or six lanes.'],
+  ['NH 66 six-laning is not finished. Expect diversions, especially between Angamaly and Thrissur and on the Kuttippuram to Kozhikode stretch.','Road works can add 30 to 60 minutes.'],
+  ['Fuel: Alappuzha or Cherthala before leaving, then Kochi or Kodungallur.','Food: Indian Coffee House breakfast, lunch near Ponnani as planned.']),{stops:BASE0[6]}),
+ B:NA('Route B: via Thrissur and Kuttippuram','Alternative','Similar','',
+  ['Avoids the coastal Ponnani to Kodungallur stretch.'],['Flyover work between Angamaly and Thrissur causes heavy traffic and diversions.'],[],true)}};
+ROUTEINFO[8]={def:'A',routes:{
+ A:Object.assign(NA('Route A: NH 766 via Thamarassery, Kalpetta, Bandipur, Mysuru','Shortest, our default','About 350 km','About 8 h with stops',
+  ['About 50 km shorter than the Kutta road. Bangalore from Kalpetta is 280 km this way against 332 via Kutta.','Good highway after Gundlupet and the Mysuru expressway.'],
+  ['Bandipur is closed to night traffic from 21:00 to 06:00. Plan to cross by 18:00.','New Year Eve evening traffic is likely near Mysuru and on the expressway.'],
+  ['Fuel: Kalpetta, then Sulthan Bathery. No stopping inside Bandipur.','Food: Gundlupet lunch (Nijaguna Residency), evening tea on the expressway.']),{stops:BASE0[8]}),
+ B:Object.assign(NA('Route B: Kalpetta, Mananthavady, Kutta, Gonikoppal, Hunsur, Mysuru','Longer, no night ban','About 400 km','About 9.5 h with stops',
+  ['Night travel is allowed, so this is the fallback if you leave late.'],['About 30 to 50 km longer, and a bumpy, narrow road in places.'],['Fuel: Kalpetta and Mananthavady.','Food: lunch at Mananthavady, tea at Gonikoppal.']),{stops:D9B,pdf:'About 400 km, 9.5 h with stops',diff:'Longer by 30 to 50 km but with no night ban. Use it if you leave Kozhikode after about 11:00 or expect to reach Bandipur after dusk.',warn:['Narrow bumpy roads near Kutta. Avoid after dark if you can.','New Year Eve traffic near Mysuru and on the expressway.']})}};
+function selRoute(di){const I=ROUTEINFO[di];if(!I)return null;const c=state.checks['~route~d'+(di+1)];return c&&I.routes[c.r]&&!I.routes[c.r].info?c.r:I.def;}
+function baseStops(di){const I=ROUTEINFO[di];return I?I.routes[selRoute(di)].stops:BASE0[di];}
 const ADDED={};
 function planParts(){const add=[],del={};Object.keys(state.checks).forEach(k=>{const c=state.checks[k];if(!c)return;
   if(k.indexOf('~add~')===0&&c.v)add.push(c.v);
@@ -465,11 +564,12 @@ function mkAdded(v){let s=ADDED[v.id];if(!s){s=ADDED[v.id]={id:v.id,added:true,o
 function applyPlan(){
   const P=planParts();
   DAYS.forEach((d,di)=>{
-    let list=BASE[di].filter(s=>!P.del[s.id]);
+    const BS=baseStops(di);let list=BS.filter(s=>!P.del[s.id]);
     P.add.filter(v=>v.day===di).forEach(v=>list.push(mkAdded(v)));
-    if(list.length<2)list=BASE[di].slice();
+    if(list.length<2)list=BS.slice();
     list.sort((a,b)=>a.min-b.min);list.forEach((s,k)=>{s.k=k;});
-    d.stops=list;d.removed=BASE[di].filter(s=>P.del[s.id]&&list.indexOf(s)<0);
+    d.stops=list;d.removed=BS.filter(s=>P.del[s.id]&&list.indexOf(s)<0);
+    const RI=ROUTEINFO[di];if(RI){const r=RI.routes[selRoute(di)];d.pdf=r.pdf||ORIG[di].pdf;d.diff=r.diff||ORIG[di].diff;d.warn=r.warn||ORIG[di].warn;}
     d.key=list.find(s=>s.key)||list[list.length-1];
   });
   Object.keys(STOPS).forEach(k=>{if(ADDED[k])delete STOPS[k];});
@@ -532,7 +632,21 @@ function addSearchNow(){
     const r=document.getElementById('addRes');if(r)r.innerHTML=addResHtml();const m=document.getElementById('addMsg');if(m)m.textContent=ADD.msg;
   }).catch(()=>{if(seq!==ADD.seq)return;ADD.busy=false;ADD.res=[];ADD.msg='Place search needs internet. With no signal, paste latitude, longitude (long-press the spot in Google Maps) instead.';const r=document.getElementById('addRes');if(r)r.innerHTML='';const m=document.getElementById('addMsg');if(m)m.textContent=ADD.msg;});
 }
+function renderRouteBox(){
+  const el=document.getElementById('routebox');if(!el)return;
+  const I=ROUTEINFO[selDay];if(!I){el.innerHTML='';return;}
+  const cur=selRoute(selDay),canEdit=mode==='live';
+  el.innerHTML='<div class="routes"><b>Route and road notes for this day</b><p class="msg" style="margin:4px 0 8px">The shortest route that is safe for your timing is selected. Open another option to compare. Options marked for reference are not offered as the plan.</p>'
+   +Object.keys(I.routes).map(k=>{const r=I.routes[k];
+     return '<details class="ropt'+(k===cur?' cur':'')+'"'+(k===cur?' open':'')+'><summary><span><b>'+esc(r.title)+'</b></span><span class="chip s-'+(k===cur?'ok':'idle')+'">'+(k===cur?'Using this':esc(r.tag))+'</span></summary>'
+     +'<div class="rmeta"><span>'+esc(r.km)+'</span><span>'+esc(r.time)+'</span></div>'
+     +'<div class="rcols"><div><div class="rh">Good</div><ul>'+r.pros.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div><div><div class="rh">Watch out</div><ul>'+r.cons.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div></div>'
+     +(r.tips&&r.tips.length?'<div class="rh">Fuel, food and stops</div><ul>'+r.tips.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'')
+     +(r.info?'<p class="msg">Shown for reference. This option is not offered as the plan.</p>':(k===cur?'':'<button class="btn small primary" type="button" data-act="routepick" data-r="'+k+'"'+(canEdit?'':' disabled')+'>Use this route</button>'))
+     +'</details>';}).join('')+'</div>';
+}
 function planClick(a,t){
+  if(a==='routepick'){setPlan('~route~d'+(selDay+1),{r:t.dataset.r});return true;}
   if(a==='addopen'){ADD.open=true;ADD.day=selDay;ADD.res=[];ADD.pick=null;ADD.msg='';ADD.q='';ADD.focusQ=true;renderAddBox();return true;}
   if(a==='addcancel'){ADD.open=false;ADD.seq++;renderAddBox();return true;}
   if(a==='addpick'){const r=ADD.res[+t.dataset.i];if(!r)return true;ADD.pick=r;ADD.res=[];ADD.msg='';renderAddBox();return true;}
@@ -580,7 +694,7 @@ function checks(){return mode==='preview'?sample:state.checks;}
 function buildSample(){
   const out={};const put=(s,d,n)=>{out[s.id]={a:isoOf(s.min+d),s:'done',n:n||'',u:1};};const skip=s=>{out[s.id]={s:'skip',u:1};};
   const d1=[0,4,8,14,26,'skip',34,40,44,41];
-  DAYS[0].stops.forEach((s,k)=>{const v=d1[k];if(v==null)return;if(v==='skip')skip(s);else put(s,v,k===4?'Truck traffic after Theni':'');});
+  DAYS[0].stops.forEach((s,k)=>{const v=d1[k];if(v==null)return;if(v==='skip')skip(s);else put(s,v,k===4?'Slow trucks on the Palladam road':'');});
   const d2={0:6,1:10,2:'skip',3:20,4:26,5:31};
   DAYS[1].stops.forEach((s,k)=>{const v=d2[k];if(v==null)return;if(v==='skip')skip(s);else put(s,v,k===5?'Long wait for a table':'');});
   return out;
@@ -669,7 +783,7 @@ function parsePos(txt){
 /* ===== Live GPS ===== */
 const GPS={on:false,id:null,fix:null,err:'',wl:null,lastSave:0,lastRender:0,dwell:{}};
 /* Search radius in metres for stops whose map pin is only approximate (highway breaks, town centres). */
-const RAD={d1s2:3000,d1s3:20000,d1s4:5000,d1s5:5000,d1s6:8000,d1s7:1500,d1s10:1500,d2s2:1500,d2s6:6000,d3s3:4000,d4s3:5000,d6s3:5000,d7s3:15000,d7s4:10000,d9s3:2500,d9s4:4000,d9s5:5000,d9s6:4000,d9s7:10000,d9s8:15000};
+const RAD={d1as2:1500,d1as3:9000,d1as4:4000,d1as5:6000,d1as6:3000,d1as7:3000,d1as8:6000,d1as9:3000,d1as10:1500,d1as11:1500,d1as12:1500,d1s2:3000,d1s3:20000,d1s4:5000,d1s5:5000,d1s6:8000,d1s7:1500,d1s10:1500,d2s2:1500,d2s6:6000,d3s3:4000,d4s3:5000,d6s3:5000,d7s3:15000,d7s4:10000,d9s3:2500,d9s4:4000,d9s5:5000,d9s6:4000,d9s7:10000,d9s8:15000};
 const isDep=s=>/^(Depart|Check out and depart)/.test(s.name);
 const isPass=s=>s.type==='go'&&!isDep(s);
 const radOf=s=>RAD[s.id]||(isDep(s)?400:(isPass(s)?3000:(s.dur===0?1500:900)));
@@ -987,7 +1101,7 @@ function renderBanner(){
     chipCls='idle';chipTxt='Planned';
     line='First stop '+hm(d.stops[0].min)+' ('+d.stops[0].name+'). Key arrival '+key.t+': '+key.name+'.';
     if(selDay===0&&mode==='live'&&n<d.stops[0].min){const left=d.stops[0].min-n;line='Departure from Bengaluru at 03:00 on '+d.date+', in '+Math.floor(left/1440)+' d '+Math.floor((left%1440)/60)+' h '+p2(left%60)+' min.';}
-    cells=cell('Stops',String(d.stops.length),I.skippable.length+' optional')+cell('Expected drive',d.pdf,'from your PDF')+cell('Key arrival',key.t,key.name);
+    cells=cell('Stops',String(d.stops.length),I.skippable.length+' optional')+cell('Expected drive',d.pdf,'planned')+cell('Key arrival',key.t,key.name);
   }else{
     const projBase=I.cur==null?0:I.cur;
     const keyDone=I.keyRow&&I.keyRow.st==='done';
@@ -1120,6 +1234,7 @@ function renderList(){
     }
     return '<li class="row '+rc+(s.opt?' opt':'')+(selStop===s.id?' sel':'')+'" id="row-'+s.id+'" data-stop="'+s.id+'"><div class="exp"><div class="t num">'+s.t+'</div><div><div class="nm"><span class="pill tp">'+TYPE[s.type]+'</span>'+esc(s.name)+'</div><div class="pl">'+esc(s.place)+'</div>'+(s.note?'<div class="nt">'+esc(s.note)+'</div>':'')+'<div class="du">'+(s.dur?esc(fmtDur(s.dur))+' planned stop':'Passing point')+'</div><div class="lk"><a target="_blank" rel="noopener" href="'+esc(mapsSearch(s.q))+'">Open in Maps</a><a target="_blank" rel="noopener" href="'+esc(mapsNav(s.q))+'">Navigate</a></div>'+(canEdit?'<div class="rmrow"><button class="link rm" type="button" data-act="rmstop" data-id="'+s.id+'">'+(ADD.arm===s.id?'Tap again to remove this stop':(s.added?'Remove (added by us)':'Remove from plan'))+'</button></div>':'')+'</div></div><div class="act"><div class="lbl">Actual</div>'+act+'</div></li>';
   }).join('');
+  renderRouteBox();
   if(!ADD.open)renderAddBox();
 }
 
