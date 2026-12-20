@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b2a4a">
+<title>Kerala loop tracker</title>
+<meta name="claude:search" content="A trip tracker for a 9-day family road trip from Bengaluru through Munnar, Vagamon, Varkala, Alleppey and Calicut. It shows a day-by-day map, an expected timeline next to an actual timeline, and charts of how far ahead or behind the plan the group is. Tap Reached at each stop to log the real time. Also known as an itinerary vs actual tracker, road trip log or schedule drift dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* Plan: highway-sign look. Navy board header, status colours kept separate from the navy accent.
+   Layout: sticky map and stats on the left, expected-vs-actual timeline on the right (stacked on phones). */
+:root{
+  --bg:#eef2f5;--card:#ffffff;--ink:#16202c;--mut:#566474;--line:#d7dfe6;
+  --accent:#1d3557;--on-accent:#ffffff;--board:#1d3557;--board-ink:#ffffff;--sign:#f4c20d;
+  --ok:#1a7f43;--late:#a35c00;--behind:#c0392b;--ahead:#0e7c86;--idle:#7d8996;
+  --sea:#d9e7f0;--land:#eceee4;--plan:#6b7885;
+  --f-display:'Barlow Condensed','Arial Narrow',Arial,sans-serif;--f-body:'Barlow',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e141b;--card:#161f29;--ink:#e8eef4;--mut:#9aa9b8;--line:#263341;
+  --accent:#8fb4e8;--on-accent:#0e141b;--board:#14243d;--board-ink:#f1f5fa;--sign:#f4c20d;
+  --ok:#4cc27f;--late:#f0b34a;--behind:#ff7b6b;--ahead:#4cc8d2;--idle:#8896a4;
+  --sea:#14222e;--land:#1b2820;--plan:#8a98a6;color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0e141b;--card:#161f29;--ink:#e8eef4;--mut:#9aa9b8;--line:#263341;
+  --accent:#8fb4e8;--on-accent:#0e141b;--board:#14243d;--board-ink:#f1f5fa;--sign:#f4c20d;
+  --ok:#4cc27f;--late:#f0b34a;--behind:#ff7b6b;--ahead:#4cc8d2;--idle:#8896a4;
+  --sea:#14222e;--land:#1b2820;--plan:#8a98a6;color-scheme:dark;}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--f-body);-webkit-text-size-adjust:100%}
+h1,h2,h3{margin:0;font-family:var(--f-display);font-weight:700;letter-spacing:.01em;text-wrap:balance}
+a{color:var(--accent)}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--sign);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:1120px;margin:0 auto;padding:0 16px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.pill{display:inline-block;font:600 12px/1 var(--f-body);letter-spacing:.04em;text-transform:uppercase;padding:4px 7px;border-radius:5px;border:1px solid var(--line);color:var(--mut)}
+.btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;text-decoration:none;color:var(--ink)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.small{min-height:34px;padding:5px 10px;font-size:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-weight:600;padding:5px 11px;border-radius:999px;border:1px solid currentColor;font-size:14px}
+.chip::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
+.s-ok{color:var(--ok)}.s-late{color:var(--late)}.s-behind{color:var(--behind)}.s-ahead{color:var(--ahead)}.s-idle{color:var(--idle)}
+</style>
+</head>
+<body>
+
+<style>
+.board{background:var(--board);color:var(--board-ink);border-bottom:6px solid var(--sign)}
+.board .in{max-width:1120px;margin:0 auto;padding:16px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
+.board h1{font-size:34px;line-height:1.05}
+.board .sub{opacity:.85;font-size:15px;margin-top:4px}
+.board .right{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.clock{font:600 15px var(--f-body);opacity:.95}
+.seg{display:inline-flex;border:1px solid rgba(255,255,255,.45);border-radius:8px;overflow:hidden}
+.seg button{background:transparent;border:0;color:var(--board-ink);padding:7px 12px;cursor:pointer;font-weight:600;min-height:36px}
+.seg button[aria-pressed="true"]{background:var(--sign);color:#16202c}
+.syncline{font-size:13px;opacity:.85}
+@media (max-width:560px){.board h1{font-size:28px}.board .right{align-items:flex-start;width:100%}}
+</style>
+<header class="board">
+  <div class="in">
+    <div>
+      <h1>Kerala loop, 23 to 31 Dec 2026</h1>
+      <div class="sub">Bengaluru, Munnar, Vagamon, Varkala, Alleppey, Calicut and back. 4 adults, 2 kids, Maruti XL6.</div>
+    </div>
+    <div class="right">
+      <div class="clock num" id="clock" aria-live="off"></div>
+      <div class="seg" role="group" aria-label="Data mode">
+        <button type="button" data-act="mode" data-mode="live" id="modeLive" aria-pressed="true">Live trip</button>
+        <button type="button" data-act="mode" data-mode="preview" id="modePrev" aria-pressed="false">Sample preview</button>
+      </div>
+      <div class="syncline" id="sync">Saving on this phone</div>
+    </div>
+  </div>
+</header>
+
+<style>
+.wrap section{margin-top:16px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px;margin:0 -16px;padding-left:16px;padding-right:16px;scroll-snap-type:x proximity}
+.tab{flex:0 0 auto;scroll-snap-align:start;min-width:84px;text-align:left;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+.tab .d{font:700 20px/1 var(--f-display)}
+.tab .w{font-size:12px;color:var(--mut)}
+.tab .st{display:block;margin-top:6px;height:5px;border-radius:3px;background:var(--idle);opacity:.35}
+.tab[aria-selected="true"]{border:2px solid var(--accent);padding:7px 11px;background:color-mix(in srgb,var(--accent) 8%,var(--card))}
+.tab .st.ok{background:var(--ok);opacity:1}.tab .st.late{background:var(--late);opacity:1}.tab .st.behind{background:var(--behind);opacity:1}.tab .st.ahead{background:var(--ahead);opacity:1}
+.tab .today{font:700 10px var(--f-body);letter-spacing:.06em;color:var(--on-accent);background:var(--accent);padding:1px 5px;border-radius:3px;margin-left:4px;vertical-align:2px}
+</style>
+<div class="wrap">
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Trip days"></nav>
+
+<style>
+.banner{padding:16px;border-left:8px solid var(--idle)}
+.banner.ok{border-left-color:var(--ok)}.banner.late{border-left-color:var(--late)}.banner.behind{border-left-color:var(--behind)}.banner.ahead{border-left-color:var(--ahead)}
+.banner .top{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
+.banner h2{font-size:26px;line-height:1.1}
+.banner .line{margin:8px 0 0;max-width:70ch}
+.cells{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:14px}
+.cell{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.cell .l{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+.cell .v{font:700 24px/1.1 var(--f-display);margin-top:3px}
+.cell .s{font-size:13px;color:var(--mut);margin-top:2px}
+.warnbox{margin-top:12px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--late) 12%,var(--card));border:1px solid color-mix(in srgb,var(--late) 45%,var(--line));font-size:14.5px}
+.warnbox.red{background:color-mix(in srgb,var(--behind) 11%,var(--card));border-color:color-mix(in srgb,var(--behind) 45%,var(--line))}
+.warnbox ul{margin:4px 0 0;padding-left:18px}
+.meta{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:14px;color:var(--mut)}
+.meta b{color:var(--ink)}
+</style>
+  <section class="card banner" id="banner" aria-live="polite"></section>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:16px}
+@media (min-width:980px){.main{grid-template-columns:380px minmax(0,1fr);align-items:start}.side{position:sticky;top:12px}}
+.side .card{padding:12px}
+.maphead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.maphead h3{font-size:20px}
+.seg2{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg2 button{background:transparent;border:0;padding:6px 11px;cursor:pointer;font-weight:600;min-height:34px}
+.seg2 button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+svg.map{display:block;width:100%;height:auto;border-radius:8px;background:var(--sea);border:1px solid var(--line)}
+.map .land{fill:var(--land);stroke:var(--plan);stroke-width:1;stroke-opacity:.5}
+.map .plan{fill:none;stroke:var(--plan);stroke-width:2;stroke-dasharray:5 5}
+.map .plan.faint{stroke-opacity:.5;stroke-width:1.5}
+.map .real{fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.map .real.ok{stroke:var(--ok)}.map .real.late{stroke:var(--late)}.map .real.behind{stroke:var(--behind)}.map .real.ahead{stroke:var(--ahead)}.map .real.idle{stroke:var(--idle)}
+.map text{font:600 10px var(--f-body);fill:var(--ink);paint-order:stroke;stroke:var(--land);stroke-width:3px;stroke-linejoin:round}
+.map text.reg{font:700 11px var(--f-body);fill:var(--plan);stroke:none;letter-spacing:.14em;opacity:.8}
+.map .stop circle.dot{fill:var(--card);stroke:var(--plan);stroke-width:2}
+.map .stop.done circle.dot{stroke:none}
+.map .stop.done.ok circle.dot{fill:var(--ok)}.map .stop.done.late circle.dot{fill:var(--late)}.map .stop.done.behind circle.dot{fill:var(--behind)}.map .stop.done.ahead circle.dot{fill:var(--ahead)}
+.map .stop.skip circle.dot{stroke-dasharray:2 2}
+.map .stop.sel circle.ring{display:inline}
+.map circle.ring{display:none;fill:none;stroke:var(--sign);stroke-width:3}
+.map .stop{cursor:pointer}
+.map .stop text.n{font:700 9px var(--f-body);fill:var(--ink);stroke:none}
+.map .stop.done text.n{fill:#fff}
+.map .we circle.c{fill:var(--accent);stroke:#fff;stroke-width:3}
+.map .we circle.pulse{fill:var(--accent);opacity:.3;animation:pulse 1.8s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes pulse{from{transform:scale(.6);opacity:.5}to{transform:scale(2.2);opacity:0}}
+.map .ghost circle{fill:none;stroke:var(--plan);stroke-width:2.5;stroke-dasharray:3 3}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--mut);margin-top:8px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid var(--plan);background:var(--card)}
+.legend i.we{background:var(--accent);border-color:var(--accent)}.legend i.g{border-style:dashed}.legend i.dn{background:var(--ok);border-color:var(--ok)}
+.where{margin-top:10px;font-size:14px}
+.where b{display:block}
+.maplinks{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.posrow{display:flex;gap:6px;margin-top:10px}
+.gps{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.gpshead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.map .trail{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-opacity:.75;stroke-linecap:round;stroke-linejoin:round}
+.posrow input{flex:1;min-width:0;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.hint{font-size:12.5px;color:var(--mut);margin:6px 0 0}
+</style>
+  <div class="main">
+    <aside class="side">
+      <div class="card">
+        <div class="maphead"><h3>Route map</h3>
+          <div class="seg2" role="group" aria-label="Map zoom"><button type="button" data-act="mapmode" data-m="day" id="mmDay" aria-pressed="true">This day</button><button type="button" data-act="mapmode" data-m="trip" id="mmTrip" aria-pressed="false">Whole trip</button></div>
+        </div>
+        <svg class="map" id="map" viewBox="0 0 360 440" role="img" aria-label="Schematic route map"></svg>
+        <div class="legend">
+          <span><i class="we"></i>We are here</span><span><i class="g"></i>Plan says we should be here</span><span><i class="dn"></i>Checked in</span><span><i></i>Not yet</span>
+        </div>
+        <div class="where" id="where"></div>
+        <div class="maplinks" id="maplinks"></div>
+        <div class="gps" id="gps"></div>
+        <div class="posrow">
+          <input id="posIn" type="text" inputmode="text" autocomplete="off" placeholder="Paste coordinates or a Maps link" aria-label="Current position">
+          <button class="btn small" type="button" data-act="setpos">Set</button>
+        </div>
+        <p class="hint">No GPS? In Google Maps, long-press your blue dot, copy the coordinates and paste them above. The map is schematic: straight lines between stops, not real roads. Use the Google Maps buttons for turn-by-turn.</p>
+      </div>
+    </aside>
+
+<style>
+.tl-card{padding:0;overflow:hidden}
+.tl-head{display:grid;grid-template-columns:1fr;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.tl-head h2{font-size:24px}
+.cols{display:none;grid-template-columns:1fr 1fr;gap:16px;padding:8px 16px;border-bottom:1px solid var(--line);font:600 12px var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+@media (min-width:700px){.cols{display:grid}}
+ol.rows{list-style:none;margin:0;padding:0}
+li.row{display:grid;grid-template-columns:1fr;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);border-left:6px solid transparent;scroll-margin-top:12px}
+@media (min-width:700px){li.row{grid-template-columns:1fr 1fr;gap:16px}}
+li.row:last-child{border-bottom:0}
+li.row.ok{border-left-color:var(--ok)}li.row.late{border-left-color:var(--late)}li.row.behind{border-left-color:var(--behind)}li.row.ahead{border-left-color:var(--ahead)}
+li.row.sel{background:color-mix(in srgb,var(--sign) 14%,var(--card))}
+li.row.opt .nm::after{content:"optional";margin-left:8px;font:600 11px var(--f-body);text-transform:uppercase;letter-spacing:.05em;color:var(--mut);border:1px dashed var(--mut);border-radius:4px;padding:1px 5px}
+.exp{display:grid;grid-template-columns:62px 1fr;gap:10px}
+.exp .t{font:700 26px/1 var(--f-display)}
+.exp .nm{font-weight:600}
+.exp .pl{color:var(--mut);font-size:14px}
+.exp .nt{font-size:14px;margin-top:3px}
+.exp .du{font-size:13px;color:var(--mut);margin-top:3px}
+.exp .lk{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:14px}
+.tp{margin-right:6px}
+.act .lbl{font:600 12px var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin-bottom:4px}
+@media (min-width:700px){.act .lbl{display:none}}
+.act .btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.act .late-note{font-size:13.5px;margin-top:6px}
+.act .doneline{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.act input[type=time]{min-height:40px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font:700 22px var(--f-display)}
+.act input.note{width:100%;margin-top:8px;min-height:38px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.delta{font:700 20px var(--f-display)}
+.link{background:none;border:0;padding:6px 2px;color:var(--accent);text-decoration:underline;cursor:pointer;font-weight:600}
+</style>
+    <section class="card tl-card" style="margin-top:0">
+      <div class="tl-head" id="tlhead"></div>
+      <div class="cols"><div>Expected plan</div><div>Actual</div></div>
+      <ol class="rows" id="rows"></ol>
+    </section>
+  </div>
+
+<style>
+.charts{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media (min-width:980px){.charts{grid-template-columns:repeat(2,minmax(0,1fr))}.charts .wide{grid-column:1 / -1}}
+.ch{padding:14px 16px}
+.ch h3{font-size:21px}
+.ch .cap{font-size:14px;color:var(--mut);margin:2px 0 8px}
+.ch svg{width:100%;height:auto;display:block}
+.ch .ax{stroke:var(--line);stroke-width:1}
+.ch .tick{font:500 11px var(--f-body);fill:var(--mut)}
+.ch .bandf{fill:var(--ok);opacity:.12}
+.ch .lexp{fill:none;stroke:var(--plan);stroke-width:2;stroke-dasharray:6 5}
+.ch .lact{fill:none;stroke:var(--accent);stroke-width:3;stroke-linejoin:round}
+.ch .pe{fill:var(--card);stroke:var(--plan);stroke-width:2}
+.ch .pa{stroke:var(--card);stroke-width:2}
+.ch .pa.ok{fill:var(--ok)}.ch .pa.late{fill:var(--late)}.ch .pa.behind{fill:var(--behind)}.ch .pa.ahead{fill:var(--ahead)}
+.ch .bar.ok{fill:var(--ok)}.ch .bar.late{fill:var(--late)}.ch .bar.behind{fill:var(--behind)}.ch .bar.ahead{fill:var(--ahead)}.ch .bar.idle{fill:var(--idle)}
+.ch .tol{stroke:var(--ok);stroke-width:1;stroke-dasharray:3 4;opacity:.7}
+.ch .val{font:700 11px var(--f-body);fill:var(--ink)}
+.ch .due{stroke:var(--ink);stroke-width:2}
+.ch .track{fill:var(--line)}
+.ch .skipm{fill:none;stroke:var(--plan);stroke-width:2}
+.ch .leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:var(--mut);margin-top:4px}
+.ch .empty{font-size:14px;color:var(--mut);padding:8px 0}
+table.trip{width:100%;border-collapse:collapse;font-size:14.5px}
+.tripwrap{overflow-x:auto}
+table.trip th,table.trip td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:nowrap}
+table.trip th{font:600 12px var(--f-body);letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}
+table.trip td.wrapc{white-space:normal;min-width:180px}
+table.trip tr.cur{background:color-mix(in srgb,var(--sign) 14%,var(--card))}
+</style>
+  <section class="charts" aria-label="Plan versus actual charts">
+    <div class="card ch wide" id="ch0"></div>
+    <div class="card ch" id="ch1"></div>
+    <div class="card ch" id="ch2"></div>
+    <div class="card ch wide" id="ch3"></div>
+    <div class="card ch wide" id="ch4"></div>
+  </section>
+
+<style>
+.data{padding:14px 16px}
+.data h3{font-size:21px}
+.data details{margin-top:8px}
+.data summary{cursor:pointer;font-weight:600;padding:6px 0}
+.data textarea{width:100%;min-height:110px;margin-top:6px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font:13px/1.35 ui-monospace,Menlo,Consolas,monospace}
+.data .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
+.msg{font-size:13.5px;color:var(--mut)}
+.syncbox{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.syncbox input{width:100%;min-height:40px;margin-top:6px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.syncbox label{font-size:13.5px;color:var(--mut);display:block;margin-top:8px}
+footer{margin-top:20px;font-size:13px;color:var(--mut)}
+</style>
+  <section class="card data" id="data">
+    <h3>Trip data</h3>
+    <p class="msg" style="margin:4px 0 0">Every check-in is saved on this phone straight away and shared with other phones that open this page while there is signal. If two phones log the same stop, the later entry wins.</p>
+    <div class="syncbox" id="syncbox"></div>
+    <details>
+      <summary>Back up or move data</summary>
+      <label class="msg" for="exportBox">Copy this text as a backup:</label>
+      <textarea id="exportBox" readonly></textarea>
+      <div class="row"><button class="btn small" type="button" data-act="copy">Copy backup</button><span class="msg" id="copyMsg"></span></div>
+      <label class="msg" for="importBox" style="display:block;margin-top:12px">Paste a backup here to restore it:</label>
+      <textarea id="importBox" placeholder="Paste backup text"></textarea>
+      <div class="row"><button class="btn small" type="button" data-act="import">Restore from backup</button><span class="msg" id="importMsg"></span></div>
+    </details>
+    <details>
+      <summary>Clear everything</summary>
+      <div class="row"><button class="btn small" type="button" data-act="reset1" id="reset1">Clear all check-ins</button><span class="msg" id="resetMsg"></span></div>
+    </details>
+  </section>
+  <footer>Expected times are a plan built from your itinerary PDF plus realistic stop lengths. Opening hours, ticket rules and restaurant menus change, so confirm by phone for Christmas Day and 31 Dec.</footer>
+</div>
+
+<script>
+/* ===== Plan data ===== */
+const TRIP_Y=2026,TRIP_M=11,TRIP_D=23;
+const dayStart=di=>Date.UTC(TRIP_Y,TRIP_M,TRIP_D+di)/60000;
+const hhmm=s=>{const p=s.split(':');return (+p[0])*60+(+p[1])};
+const TYPE={go:'Drive',break:'Break',see:'See',eat:'Eat',stay:'Stay'};
+function S(t,type,name,place,dur,lat,lng,q,note,fl){return {t,type,name,place,dur,ll:[lat,lng],q,note:note||'',opt:/o/.test(fl||''),key:/k/.test(fl||''),dl:/d/.test(fl||'')};}
+const BLR=[12.9716,77.5946];
+const DAYS=[
+{dow:'Wed',date:'23 Dec',title:'Bengaluru to Munnar',pdf:'475 km, about 9.0 h',
+ stay:'Kurinji Wanderlust Resort, Munnar. 2 Deluxe Rooms. Pay at property: Rs 9,582 (Rs 1,000 advance already paid). Breakfast not included.',
+ diff:'Your PDF has arrival at 12:30. This plan uses 14:45 in Munnar town because 475 km with ghat roads and five stops rarely fits in 9 hours. Change nothing if you do reach earlier; the app will show you as ahead.',
+ warn:['The ghat after Theni is narrow. Plan to be through it before dark.','Fill the tank and buy water at Theni.'],
+ stops:[
+ S('03:00','go','Depart Bengaluru','Home',0,12.9716,77.5946,'Bengaluru, Karnataka','Check FASTag and tyre pressure the night before. Swap drivers every 2 to 3 hours.'),
+ S('05:30','break','Tea and driver swap','Krishnagiri',15,12.5266,78.2130,'Krishnagiri, Tamil Nadu','Short stop. Keep it under 15 minutes.'),
+ S('07:30','eat','Breakfast: A2B or Saravana Bhavan','Salem to Dindigul highway',40,11.2200,78.1700,'A2B Adyar Ananda Bhavan Namakkal','Any A2B or Saravana Bhavan on the highway works. Idli, vada, pongal, filter coffee.'),
+ S('10:30','break','Fuel and stretch','Dindigul',15,10.3673,77.9803,'Dindigul, Tamil Nadu','Top up diesel or petrol here.'),
+ S('12:15','break','Snack and restroom','Theni',20,10.0104,77.4761,'Theni, Tamil Nadu','Last big town before the ghat.'),
+ S('13:45','see','Bodi Ghat viewpoint','Bodimettu side',15,9.9800,77.2200,'Bodi Ghat View Point Munnar','Photo stop only if you are within 20 minutes of plan.','o'),
+ S('14:45','eat','Lunch: Rapsy Restaurant','Munnar main bazaar',60,10.0889,77.0595,'Rapsy Restaurant Munnar','Try Kerala parotta, appam, chicken curry and biryani. Alternative: Rochas Restaurant.'),
+ S('16:00','stay','Check in: Kurinji Wanderlust Resort','Munnar, 2.2 km from the centre',30,10.0870,77.0640,'Kurinji Wanderlust Resort Munnar','Two Deluxe Rooms.','k'),
+ S('16:45','see','Munnar Rose Garden','9 minutes from the resort',45,10.0800,77.0650,'Rose Garden Munnar','Quiet late-afternoon stroll. Lockhart Gap viewpoint is the next quiet option if energy is left.','o'),
+ S('19:30','eat','Dinner: Copper Castle Restaurant','Near Munnar Colony Road',60,10.0905,77.0610,'Copper Castle Restaurant Munnar','Or in-room dining at the resort. Early night, tomorrow starts at 07:15.')
+ ]},
+{dow:'Thu',date:'24 Dec',title:'Munnar, then move to Selliampara',pdf:'about 15 km, 35 min transfer',
+ stay:'Chediyar Bell Vedera Resort, Selliampara. 2 Deluxe Rooms. Already paid. Rs 2,000 deposit at property. Check-in 14:00. Breakfast not included.',
+ diff:'Eravikulam National Park is not in your PDF. It is added as optional because it is the best sight near Munnar. Tickets are online only and sell out in December, so skip it if you cannot book.',
+ warn:['Eravikulam: book at eravikulamnationalpark.in. Forest buses only, no private cars inside.','Christmas Eve: dinner at the resort avoids night hill driving.'],
+ stops:[
+ S('07:15','stay','Check out and load the car','Kurinji Wanderlust Resort',20,10.0870,77.0640,'Kurinji Wanderlust Resort Munnar','Check-out is by 11:00. Leaving early lets you fit in Eravikulam.'),
+ S('07:45','eat','Breakfast: Sree Mahaveer Bhojanalaya','Munnar town',45,10.0889,77.0595,'Sree Mahaveer Bhojanalaya Munnar','Alternative: Tea Tales Cafe near Colony Road.'),
+ S('08:45','see','Eravikulam National Park (Rajamala)','12 km from town',150,10.1639,77.0527,'Eravikulam National Park Rajamala','Nilgiri tahr and grassland views. Allow 2 to 3 hours including the bus queue.','o'),
+ S('11:45','see','Pothamedu Viewpoint','Munnar',30,10.0560,77.0470,'Pothamedu View Point Munnar','Wide view over tea and cardamom slopes.'),
+ S('12:30','see','Attukad Waterfalls','Quiet winding road',40,10.0360,77.0350,'Attukad Waterfalls Munnar','Short walk to the viewing spot.'),
+ S('13:30','eat','Lunch: Salkara Hotel or Zeviya Restaurant','Anachal to Chithirapuram road',60,10.0100,77.0200,'Salkara Hotel Anachal Munnar','Kerala meals or fish curry. Call ahead on Christmas Eve.'),
+ S('14:30','stay','Check in: Chediyar Bell Vedera Resort','Selliampara',30,9.9950,77.0100,'Chediyar Bell Vedera Resort Selliampara','Two Deluxe Rooms. Rs 2,000 deposit at property.','k'),
+ S('15:30','see','Sengulam Dam and reservoir','600 m from the resort',90,9.9980,77.0150,'Sengulam Dam Munnar','Waterfront walk and calm boating. Back well before dusk.'),
+ S('19:30','eat','Christmas Eve dinner at the resort','Chediyar Bell Vedera Resort',75,9.9950,77.0100,'Chediyar Bell Vedera Resort Selliampara','Calm evening, no night driving.')
+ ]},
+{dow:'Fri',date:'25 Dec',title:'Munnar to Vagamon',pdf:'about 95 km, 4.0 h',
+ stay:'Vagamon Springs, Vagamon. 2 Deluxe Rooms. Already paid. Breakfast not included.',
+ diff:'Your PDF has arrival at 15:00. This plan uses 15:30 because lunch in Kattappana and the Elappara hills take time.',
+ warn:['Christmas Day: phone ahead to confirm lunch and dinner timings.'],
+ stops:[
+ S('08:30','eat','Breakfast at the resort restaurant','Chediyar Bell Vedera Resort',45,9.9950,77.0100,'Chediyar Bell Vedera Resort Selliampara','Before the 11:00 check-out.'),
+ S('11:00','go','Check out and depart','Selliampara',0,9.9950,77.0100,'Chediyar Bell Vedera Resort Selliampara','Route: Nedumkandam, Kattappana, Elappara, Vagamon.'),
+ S('13:30','eat','Lunch: Hotel Park Residency or Thalassery Kitchen','Kattappana',45,9.7500,77.1100,'Thalassery Kitchen Kattappana','Christmas Day, so call ahead.'),
+ S('15:30','stay','Check in: Vagamon Springs','Vagamon, 6.1 km from the centre',30,9.6860,76.9024,'Vagamon Springs Vagamon','Two Deluxe Rooms. Paid.','k'),
+ S('16:15','see','Vagamon Pine Forest','Vedikuzhi',60,9.6770,76.9250,'Vagamon Pine Forest','Shaded trails. The walk back up is the tiring part.'),
+ S('17:20','see','Kurisumala Hill and dairy farm','Vagamon',45,9.6600,76.9100,'Kurisumala Ashram Vagamon','Sunset hilltop walk. Leave before dusk.','o'),
+ S('19:30','eat','Dinner: Kailas Restaurant','Vagamon town',60,9.6860,76.9060,'Kailas Restaurant Vagamon','Alternative: Winter Vale Green Stay near Pullikkanam.')
+ ]},
+{dow:'Sat',date:'26 Dec',title:'Vagamon to Varkala',pdf:'about 160 km, 5.0 h',
+ stay:'Calathea Home Varkala Beach, full private villa, 2 nights. Pay at property: Rs 9,921. Breakfast not included.',
+ diff:'Your PDF has arrival at 15:00. This plan uses 15:30 so the sunset walk is still easy.',
+ warn:['Varkala has strong currents. Swim only where lifeguards allow.'],
+ stops:[
+ S('08:30','eat','Breakfast: Chillax Vagamon Cafe','Vagamon',45,9.6860,76.9060,'Chillax Vagamon Cafe','Or tea and snacks from the kitchenette at Vagamon Springs.'),
+ S('10:00','go','Check out and depart','Vagamon Springs',0,9.6860,76.9024,'Vagamon Springs Vagamon','Route: Mundakayam, Ranni, Adoor, Kottarakkara, Varkala.'),
+ S('13:00','eat','Lunch: Wyte Portico or Salkara Family Restaurant','Adoor',50,9.1550,76.7300,'Wyte Portico Adoor','Half-way point. Keep lunch to 50 minutes.'),
+ S('15:30','stay','Check in: Calathea Home Varkala Beach','Varkala, 1.8 km from the centre',30,8.7380,76.7100,'Calathea Home Varkala','Full private villa.','k'),
+ S('16:15','see','Black Sand Beach, Thiruvambadi','Quieter northern stretch',45,8.7547,76.6950,'Black Sand Beach Varkala','Skip if the drive ran late.','o'),
+ S('17:15','see','Odayam Beach sunset walk','Fishing cove',60,8.7560,76.6880,'Odayam Beach Varkala','Sunset is close to 18:00.'),
+ S('19:15','eat','Dinner: Darjeeling Cafe or Sun Francisco Cafe','North Cliff, Varkala',75,8.7415,76.7050,'Darjeeling Cafe North Cliff Varkala','Ask for catch of the day. Sun Francisco Cafe is the quieter Odayam option.')
+ ]},
+{dow:'Sun',date:'27 Dec',title:'Varkala coastal day',pdf:'local, rest day',
+ stay:'Calathea Home Varkala Beach, night 2 of 2.',
+ diff:'Local day, so the plan keeps a long rest at the villa between the morning beaches and the fort.',
+ warn:['Anjengo Fort is about 18 km south. Leave by 15:45 to be back around sunset.'],
+ stops:[
+ S('08:30','eat','Breakfast: Cafe Trip is Life','North Cliff garden',60,8.7400,76.7040,'Cafe Trip is Life Varkala','Or cook in the villa kitchen.'),
+ S('09:45','see','Kappil Beach and lake estuary','7 km north',75,8.8070,76.6590,'Kappil Beach Varkala','Where the backwaters meet the sea. Boat rides run from here.'),
+ S('11:15','see','Edava Beach','Just past Kappil',45,8.7770,76.6770,'Edava Beach','Clean and uncrowded.'),
+ S('12:30','eat','Lunch: Lake View Cafe, Kappil','Kappil estuary',60,8.8040,76.6640,'Lake View Cafe Kappil','Alternative: Suprabhatham for traditional Kerala meals in Varkala town.'),
+ S('14:00','stay','Rest at Calathea Home','Villa',105,8.7380,76.7100,'Calathea Home Varkala','Pool or sleep. The kids will want it.','k'),
+ S('15:45','see','Anjengo Fort and lighthouse','Anchuthengu',90,8.6570,76.7650,'Anjengo Fort Anchuthengu','Historic seaside fort with quiet coastal views.'),
+ S('17:45','see','Varkala Cliff sunset walk','North Cliff',60,8.7385,76.7020,'Varkala Cliff North Cliff','Skip if Anjengo ran long.','o'),
+ S('19:30','eat','Dinner: Gods Own Country Kitchen','North Cliff',75,8.7420,76.7040,'Gods Own Country Kitchen Varkala','Relaxed family seating. Ask for karimeen and prawn masala.')
+ ]},
+{dow:'Mon',date:'28 Dec',title:'Varkala to Alleppey',pdf:'about 115 km, 3.0 h',
+ stay:'Bateen Beach Stay, 2-bedroom house. Pay at property: Rs 9,088 (Rs 1,000 advance already paid). Breakfast not included.',
+ diff:'The Kainakary shikara cruise needs a booking. Marari Beach (11 km north) is left out because the cruise and beach sunset already fill the afternoon.',
+ warn:['Book the covered shikara for about 15:00 and confirm the price first.'],
+ stops:[
+ S('08:45','eat','Breakfast: Coffee Temple','Varkala',45,8.7390,76.7030,'Coffee Temple Varkala','Quick breakfast before the drive.'),
+ S('10:00','go','Check out and depart','Calathea Home Varkala',0,8.7380,76.7100,'Calathea Home Varkala','Route: Kollam bypass, Haripad, Alappuzha.'),
+ S('11:45','break','Tea and restroom break','Haripad',15,9.2900,76.4600,'Haripad Kerala','Short stop.'),
+ S('13:00','stay','Arrive: Bateen Beach Stay','Alappuzha beach, 2.8 km from the centre',30,9.4900,76.3260,'Bateen Beach Stay Alappuzha','Drop bags even if check-in is later.','k'),
+ S('13:45','eat','Lunch: Thaff Delicacy or Halais','Alappuzha town',60,9.4930,76.3380,'Thaff Delicacy Restaurant Alappuzha','Try karimeen pollichathu, appam and prawn masala. Alternative: Halais Dum Biryani.'),
+ S('15:00','see','Kainakary village canals, private shikara','Kuttanad backwaters',120,9.4490,76.4220,'Kainakary Alappuzha','Narrow quiet canals. Back at the stay by 17:30.'),
+ S('17:30','see','Alappuzha Beach south stretch, sunset','150 m from the stay',60,9.4890,76.3240,'Alappuzha Beach','Quiet sunset walk. The old pier is close by.'),
+ S('19:30','eat','Dinner: Catamaran Cafe or Harbour Restaurant','Near the beach',75,9.4910,76.3250,'Catamaran Cafe Alappuzha','Alternative: Harbour Restaurant at Raheem Residency, a heritage villa opposite the beach.')
+ ]},
+{dow:'Tue',date:'29 Dec',title:'Alleppey to Calicut',pdf:'about 230 km, 6.0 h',
+ stay:'Royal Plaza City, Pavamani Road, Kozhikode. 2 Triple Rooms. Already paid. Breakfast included.',
+ diff:'Kochi traffic is the unknown. A break is placed around Kochi so you can reset the clock.',
+ warn:['Longest drive of the middle days. Keep lunch to 55 minutes.'],
+ stops:[
+ S('08:00','eat','Breakfast: Indian Coffee House','Near Alappuzha Beach',40,9.4940,76.3270,'Indian Coffee House Alappuzha','Classic and quick.'),
+ S('09:00','go','Depart Bateen Beach Stay','Alappuzha',0,9.4900,76.3260,'Bateen Beach Stay Alappuzha','Route: Kochi bypass, Kodungallur, Ponnani, Kozhikode (NH 66).'),
+ S('11:15','break','Break near Kochi','Kochi bypass',20,9.9900,76.2900,'Kochi, Kerala','Traffic reset and restroom.'),
+ S('13:00','eat','Lunch: Emarald Restaurant or KTDC Tamarind','Ponnani, NH 66',55,10.7700,75.9250,'Emarald Restaurant Ponnani','Seafood meals. Keep it quick.'),
+ S('15:00','stay','Check in: Royal Plaza City','Pavamani Road, Kozhikode',30,11.2540,75.7780,'Royal Plaza City Pavamani Road Kozhikode','Two Triple Rooms. Paid. Breakfast included.','k'),
+ S('16:00','see','Kallai riverfront and timber yard walk','Kallai',60,11.2300,75.7830,'Kallai River Kozhikode','Calm historic riverside stroll.','o'),
+ S('17:15','see','Bhatt Road Beach sunset','Northern promenade',60,11.2740,75.7670,'Bhatt Road Beach Kozhikode','Quieter than the main beach.'),
+ S('19:15','eat','Dinner: Mezban Restaurant or M-Grill','Pavamani Road',75,11.2530,75.7790,'Mezban Restaurant Pavamani Road Kozhikode','Walking distance from the hotel. For the famous Paragon biryani, go before 19:00 to beat the queue.')
+ ]},
+{dow:'Wed',date:'30 Dec',title:'Calicut coastal day',pdf:'about 25 km local',
+ stay:'Royal Plaza City, night 2 of 2. Breakfast included.',
+ diff:'Your PDF lists about 25 km local driving. Kappad, Beypore and Kadalundi add up to nearer 90 km round trip, so the plan keeps two long gaps for driving.',
+ warn:['Pack the car tonight. Day 9 starts early.'],
+ stops:[
+ S('08:15','eat','Breakfast at the hotel','Royal Plaza City',45,11.2540,75.7780,'Royal Plaza City Pavamani Road Kozhikode','Included in the room.'),
+ S('09:30','see','Kappad Beach','18 km north',90,11.3815,75.7195,'Kappad Beach Kozhikode','Wide clean beach where Vasco da Gama landed in 1498.'),
+ S('12:45','eat','Lunch: Zains Hotel','Near Beach Road',60,11.2560,75.7700,'Zains Hotel Kozhikode','Kozhikodan seafood and biryani.'),
+ S('14:30','see','Beypore Pulimuttu stone sea-walk','11 km south',60,11.1700,75.8010,'Beypore Pulimuttu Sea Walk','Breakwater walk into the sea. The old shipyard is nearby.'),
+ S('16:00','see','Kadalundi Bird Sanctuary boat ride','20 km south',90,11.1330,75.8240,'Kadalundi Bird Sanctuary','Estuary and mangroves. Skip if running behind.','o'),
+ S('17:45','see','Mittai Theruvu (SM Street) for halwa','City centre',45,11.2520,75.7830,'SM Street Kozhikode','Kozhikode halwa and banana chips for the road home.','o'),
+ S('18:45','stay','Back at Royal Plaza City, pack','Hotel',30,11.2540,75.7780,'Royal Plaza City Pavamani Road Kozhikode','Load the car tonight.','k'),
+ S('19:30','eat','Dinner: Salkara Restaurant or Edele Hotel','Nadakkavu',75,11.2740,75.7740,'Salkara Restaurant Nadakkavu Kozhikode','Try Malabari fish curry and fish coconut curry. Edele Hotel is the quiet local option near Kuttichira.')
+ ]},
+{dow:'Thu',date:'31 Dec',title:'Calicut to Bengaluru',pdf:'about 350 km, 8.0 h',
+ stay:'Home. Check out of Royal Plaza City by departure.',
+ diff:'Your PDF has arrival at 17:00. This plan uses 18:45 for the Thamarassery ghat, the Bandipur stretch and New Year Eve traffic on the Mysuru to Bengaluru expressway.',
+ warn:['Bandipur road is closed to traffic at night (about 9 PM to 6 AM). Be through it by early afternoon.','Do not stop or feed animals inside the forest stretch.'],
+ stops:[
+ S('08:00','eat','Breakfast at the hotel','Royal Plaza City',45,11.2540,75.7780,'Royal Plaza City Pavamani Road Kozhikode','Included. Going down at 07:30 would give you a cushion on New Year Eve.'),
+ S('09:00','go','Depart Royal Plaza City','Kozhikode',0,11.2540,75.7780,'Royal Plaza City Pavamani Road Kozhikode','Route: Thamarassery Ghat, Kalpetta, Sulthan Bathery, Bandipur, Gundlupet, Mysuru.'),
+ S('10:45','see','Lakkidi viewpoint','Top of Thamarassery Ghat',15,11.5330,76.0300,'Lakkidi View Point','Brief scenic stop.'),
+ S('11:45','break','Tea break','Kalpetta, Wayanad',15,11.6103,76.0830,'Kalpetta Wayanad','Fuel up before the forest stretch.'),
+ S('12:45','go','Bandipur forest corridor, no stopping','NH 766, Karnataka border',45,11.7400,76.5000,'Bandipur National Park Road','Peaceful drive through teak forest. Night traffic ban applies.','d'),
+ S('13:30','eat','Lunch: Nijaguna Residency, Gundlupet','Gundlupet',45,11.8130,76.6900,'Nijaguna Residency Gundlupet','Alternative: Kamat Lokaruchi on the Mysuru to Bengaluru road.'),
+ S('16:45','break','Evening tea: Shivalli Tiffin Room or Maddur Tiffany\'s','Bengaluru-Mysuru Expressway',25,12.5850,77.0450,'Maddur Tiffany\'s','Last stop. Hot tea and vada.'),
+ S('18:45','stay','Arrive home, Bengaluru','Home',0,12.9716,77.5946,'Bengaluru, Karnataka','Trip complete.','k')
+ ]}
+];
+DAYS.forEach((d,di)=>{d.i=di;d.t0=dayStart(di);d.stops.forEach((s,k)=>{s.id='d'+(di+1)+'s'+(k+1);s.day=di;s.k=k;s.min=d.t0+hhmm(s.t);s.end=s.min+s.dur;});d.key=d.stops.find(s=>s.key)||d.stops[d.stops.length-1];});
+const STOPS={};DAYS.forEach(d=>d.stops.forEach(s=>STOPS[s.id]=s));
+const COAST=[[8.09,77.54],[8.40,76.98],[8.49,76.92],[8.73,76.70],[8.88,76.58],[9.50,76.32],[9.96,76.24],[10.23,76.19],[10.78,75.90],[11.26,75.76],[11.87,75.35],[12.50,74.98],[12.87,74.84]];
+
+/* ===== Time helpers ===== */
+const PREVIEW_NOW=dayStart(1)+hhmm('14:05');
+let mode='live',selDay=0,mapMode='day',selStop=null,state={checks:{},pos:null,trail:[],drift:{}},sample=null;
+function nowMin(){return mode==='preview'?PREVIEW_NOW:Math.floor(Date.now()/60000)+330;}
+const p2=n=>String(n).padStart(2,'0');
+const hm=m=>{const x=((Math.round(m)%1440)+1440)%1440;return p2(Math.floor(x/60))+':'+p2(x%60);};
+const isoOf=m=>new Date(m*60000).toISOString().slice(0,16);
+const minOfIso=s=>Date.parse(s+':00Z')/60000;
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const dateLabel=m=>{const d=new Date(m*60000);return DOW[d.getUTCDay()]+' '+d.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()];};
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function fmtDur(m){m=Math.abs(Math.round(m));if(m<60)return m+' min';return Math.floor(m/60)+' h '+p2(m%60);}
+function fmtDelta(d){if(d==null)return '';if(Math.abs(d)<1)return 'on time';return (d>0?'+':'\u2212')+fmtDur(d);}
+function cls(d){if(d==null)return 'idle';if(Math.abs(d)<=15)return 'ok';if(d<-15)return 'ahead';if(d<=45)return 'late';return 'behind';}
+const CLSLABEL={ok:'On track',late:'Slight delay',behind:'Behind plan',ahead:'Ahead of plan',idle:'Not started'};
+const mapsSearch=q=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
+const mapsNav=q=>'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination='+encodeURIComponent(q);
+
+/* ===== Data access ===== */
+function checks(){return mode==='preview'?sample:state.checks;}
+function buildSample(){
+  const out={};const put=(s,d,n)=>{out[s.id]={a:isoOf(s.min+d),s:'done',n:n||'',u:1};};const skip=s=>{out[s.id]={s:'skip',u:1};};
+  const d1=[0,4,8,14,26,'skip',34,40,44,41];
+  DAYS[0].stops.forEach((s,k)=>{const v=d1[k];if(v==null)return;if(v==='skip')skip(s);else put(s,v,k===4?'Truck traffic after Theni':'');});
+  const d2={0:6,1:10,2:'skip',3:20,4:26,5:31};
+  DAYS[1].stops.forEach((s,k)=>{const v=d2[k];if(v==null)return;if(v==='skip')skip(s);else put(s,v,k===5?'Long wait for a table':'');});
+  return out;
+}
+sample=buildSample();
+function rowsOf(di){
+  const ck=checks();
+  return DAYS[di].stops.map(s=>{const c=ck[s.id];let st='open',am=null,dl=null;
+    if(c&&c.s==='skip')st='skip';else if(c&&c.s==='done'&&c.a){st='done';am=minOfIso(c.a);dl=am-s.min;}
+    return {s,c:c&&c.s!=='cleared'?c:null,st,am,dl};});
+}
+function dayInfo(di){
+  const d=DAYS[di],n=nowMin(),rows=rowsOf(di);
+  let lastIdx=-1;rows.forEach((r,k)=>{if(r.st==='done')lastIdx=k;});
+  const last=lastIdx>=0?rows[lastIdx]:null;
+  let over=null;
+  rows.forEach((r,k)=>{if(r.st==='open'&&!r.s.opt&&k>lastIdx&&n>r.s.min+15&&!over)over=r;});
+  const lastDelta=last?last.dl:null;
+  let cur=lastDelta;
+  if(over){const od=n-over.s.min;cur=cur==null?od:Math.max(cur,od);}
+  let gd=null;
+  if(mode==='live'&&di===liveDay()&&gpsFresh()){gd=gpsDrift(di,GPS.fix,n);if(gd&&!gd.off)cur=gd.delta;}
+  const next=rows.find((r,k)=>r.st==='open'&&k>lastIdx&&!(r.s.opt&&n>r.s.end+15));
+  const first=d.stops[0],lastStop=d.stops[d.stops.length-1];
+  const phase=n<first.min-60?'before':(n>lastStop.end+90?'after':'live');
+  const due=rows.filter(r=>!r.s.opt&&r.s.min<=n).length;
+  const doneN=rows.filter(r=>!r.s.opt&&(r.st==='done')).length;
+  const total=rows.filter(r=>!r.s.opt).length;
+  const logged=rows.filter(r=>r.st!=='open').length;
+  const keyRow=rows.find(r=>r.s.key);
+  const skippable=rows.filter(r=>r.st==='open'&&r.s.opt&&r.s.min>n);
+  const gOk=gd&&!gd.off;
+  return {d,rows,last,lastIdx,over,cur,lastDelta,next,phase,due,doneN,total,logged,keyRow,skippable,gd,status:logged||over||gOk?cls(cur):'idle'};
+}
+function liveDay(){const x=Math.floor((nowMin()-dayStart(0))/1440);return x;}
+
+/* ===== Persistence ===== */
+const LS='kerala-loop-v1';let dbc=null,dbOk=false,syncNote='Saving on this phone';
+function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j&&j.checks)state={checks:j.checks,pos:j.pos||null,trail:j.trail||[],drift:j.drift||{}};}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(state));}catch(e){}}
+function mergeChecks(remote){let ch=false;Object.keys(remote).forEach(id=>{if(!STOPS[id])return;const r=remote[id];const l=state.checks[id];if(!l||(r.u||0)>(l.u||0)){state.checks[id]=r;ch=true;}});return ch;}
+function pushRemote(id,obj){if(!dbc)return;try{Promise.resolve(dbc.doc('checkins/'+id).set(obj)).then(()=>setSync('Shared and saved')).catch(()=>setSync('Saved on this phone, sync waiting'));}catch(e){}}
+function pushPos(){if(!dbc||!state.pos)return;try{Promise.resolve(dbc.doc('meta/pos').set(state.pos)).catch(()=>{});}catch(e){}}
+function setSync(t){syncNote=t;const e=document.getElementById('sync');if(e)e.textContent=mode==='preview'?'Preview only, nothing is saved':t;}
+async function initDb(){
+  try{
+    if(!window.claude||!window.claude.use)return;
+    const db=await window.claude.use('db');if(!db)return;dbc=db;dbOk=true;setSync('Shared and saved');
+    db.collection('checkins').onSnapshot(snap=>{
+      const remote={};(snap.docs||[]).forEach(dsnap=>{try{const v=dsnap.data();const id=v&&v.id;if(id)remote[id]=v;}catch(e){}});
+      if(mergeChecks(remote)){saveLocal();renderAll();}
+    },()=>setSync('Saved on this phone, sync waiting'));
+    db.doc('meta/pos').onSnapshot(sn=>{try{if(sn.exists){const v=sn.data();if(v&&(!state.pos||(v.u||0)>(state.pos.u||0))){state.pos={lat:v.lat,lng:v.lng,t:v.t,u:v.u};saveLocal();renderAll();}}}catch(e){}});
+    // push anything stored only on this phone
+    Object.keys(state.checks).forEach(id=>{const o=Object.assign({id},state.checks[id]);try{db.doc('checkins/'+id).get().then(sn=>{if(!sn.exists||(sn.data().u||0)<(o.u||0))db.doc('checkins/'+id).set(o);}).catch(()=>{});}catch(e){}});
+  }catch(e){}
+}
+function setCheck(id,patch){
+  if(mode==='preview')return;
+  const cur=state.checks[id]||{};const next=Object.assign({},cur,patch,{id,u:Date.now()});
+  state.checks[id]=next;saveLocal();pushRemote(id,next);syncSoon();setSync(dbOk?'Saving...':'Saved on this phone');renderAll();
+}
+
+/* ===== Geometry ===== */
+function hav(a,b){const R=6371,r=x=>x*Math.PI/180;const dl=r(b[0]-a[0]),dn=r(b[1]-a[1]);const h=Math.sin(dl/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+function planPos(di,n){
+  const st=DAYS[di].stops;if(n<=st[0].min)return {ll:st[0].ll,near:st[0],at:true};
+  const lastS=st[st.length-1];if(n>=lastS.min)return {ll:lastS.ll,near:lastS,at:true};
+  for(let i=0;i<st.length-1;i++){const a=st[i],b=st[i+1];if(n>=a.min&&n<b.min){if(n<=a.end)return {ll:a.ll,near:a,at:true};const t=(n-a.end)/Math.max(1,b.min-a.end);return {ll:[a.ll[0]+(b.ll[0]-a.ll[0])*t,a.ll[1]+(b.ll[1]-a.ll[1])*t],near:t<.5?a:b,at:false,from:a,to:b};}}
+  return {ll:lastS.ll,near:lastS,at:true};
+}
+function whereWeAre(){
+  let best=null;const ck=checks();
+  DAYS.forEach(d=>d.stops.forEach(s=>{const c=ck[s.id];if(c&&c.s==='done'&&c.a){const m=minOfIso(c.a);if(!best||m>best.m)best={m,ll:s.ll,label:'Checked in at '+s.name,src:'checkin',stop:s};}}));
+  const p=mode==='live'?state.pos:null;
+  if(p&&p.t){const m=minOfIso(p.t);if(!best||m>=best.m)best={m,ll:[p.lat,p.lng],label:p.g?'Live GPS':'Position you shared',src:'pos',pos:p};}
+  return best;
+}
+function parsePos(txt){
+  const m=String(txt||'').match(/(-?\d{1,2}\.\d+)\s*[,\s]\s*(-?\d{1,3}\.\d+)/);if(!m)return null;
+  const la=+m[1],ln=+m[2];if(la<6||la>37||ln<67||ln>98)return null;return {lat:la,lng:ln};
+}
+
+/* ===== Live GPS ===== */
+const GPS={on:false,id:null,fix:null,err:'',wl:null,lastSave:0,lastRender:0,dwell:{}};
+/* Search radius in metres for stops whose map pin is only approximate (highway breaks, town centres). */
+const RAD={d1s2:3000,d1s3:20000,d1s4:5000,d1s5:5000,d1s6:8000,d1s7:1500,d1s10:1500,d2s2:1500,d2s6:6000,d3s3:4000,d4s3:5000,d6s3:5000,d7s3:15000,d7s4:10000,d9s3:2500,d9s4:4000,d9s5:5000,d9s6:4000,d9s7:10000,d9s8:15000};
+const isDep=s=>/^(Depart|Check out and depart)/.test(s.name);
+const isPass=s=>s.type==='go'&&!isDep(s);
+const radOf=s=>RAD[s.id]||(isDep(s)?400:(isPass(s)?3000:(s.dur===0?1500:900)));
+function gpsFresh(){return !!(GPS.fix&&Date.now()-GPS.fix.t<600000&&GPS.fix.acc<=200);}
+
+/* While we sit at a stop, lateness is carried from when we arrived, then grows only if we overstay the planned time. */
+function stopPlanned(s,n){
+  const c=state.checks[s.id],dw=GPS.dwell[s.id];
+  const arr=(c&&c.s==='done'&&c.a)?minOfIso(c.a):((dw&&dw.m)||n);
+  if(arr<=s.min)return Math.max(s.min,Math.min(n,s.end));
+  return s.min+Math.min(Math.max(0,n-arr),s.dur);
+}
+/* Real-time drift: project the phone onto the planned route, read the planned time at that point, compare with now. */
+function gpsDrift(di,fix,n){
+  if(di<0||di>8)return null;
+  const st=DAYS[di].stops;if(n<st[0].min-60||n>st[st.length-1].end+90)return null;
+  let lastIdx=-1;st.forEach((s,k)=>{const c=state.checks[s.id];if(c&&c.s==='done')lastIdx=k;});
+  const P=[fix.lat,fix.lng],K=111.32,kx=Math.cos(P[0]*Math.PI/180);let best=null;
+  for(let i=Math.max(0,lastIdx);i<Math.min(st.length-1,Math.max(0,lastIdx)+4);i++){
+    const a=st[i].ll,b=st[i+1].ll,bx=(b[1]-a[1])*kx*K,by=(b[0]-a[0])*K,px=(P[1]-a[1])*kx*K,py=(P[0]-a[0])*K,L2=bx*bx+by*by;
+    let t=L2>0?(px*bx+py*by)/L2:0;t=Math.max(0,Math.min(1,t));
+    const dx=px-t*bx,dy=py-t*by,d=Math.sqrt(dx*dx+dy*dy);
+    if(!best||d<best.d)best={i,t,d,len:Math.sqrt(L2)};
+  }
+  if(!best||best.d>30)return {off:true,d:best?best.d:null};
+  const a=st[best.i],b=st[best.i+1],da=hav(P,a.ll)*1000,db=hav(P,b.ll)*1000;
+  let planned,at=null;
+  if(!isPass(a)&&da<=Math.min(radOf(a),Math.max(300,best.len*500))){at=a;planned=stopPlanned(a,n);}
+  else if(!isPass(b)&&db<=Math.min(radOf(b),Math.max(300,best.len*500))){at=b;planned=stopPlanned(b,n);}
+  else planned=a.end+best.t*(b.min-a.end);
+  return {delta:n-planned,at,seg:best.i,next:b,rem:hav(P,b.ll),off:false,d:best.d};
+}
+
+/* Automatic check-ins: arrival is logged from GPS, nobody taps anything. */
+function logAuto(s,m){const c=state.checks[s.id]||{};setCheck(s.id,{s:'done',a:isoOf(m),n:c.n||'',g:1});}
+function autoCheck(f,n){
+  const L=liveDay();if(L<0||L>8)return;const P=[f.lat,f.lng],now=Date.now();
+  DAYS[L].stops.forEach(s=>{
+    const c=state.checks[s.id];if(c&&(c.s==='done'||c.s==='skip'))return;
+    if(c&&c.s==='cleared'&&now-(c.u||0)<6*3600e3)return;   /* you pressed Undo: leave it alone for 6 h */
+    if(n<s.min-45)return;                                  /* never log a stop more than 45 min early */
+    const dist=hav(P,s.ll)*1000,dd=GPS.dwell[s.id]||(GPS.dwell[s.id]={}),r=radOf(s);
+    if(isDep(s)){                                          /* departure: logged when the car actually moves away */
+      if(!dd.p)dd.p=P;
+      if(n>=s.min-10&&(hav(P,dd.p)*1000>1200||dist>1200)&&(f.spd==null||f.spd>10))logAuto(s,Math.max(n,s.min-10));
+      return;}
+    if(dist>r){dd.ft=null;dd.q=null;return;}
+    if(isPass(s)||s.dur===0){logAuto(s,n);return;}         /* waypoint or zero-length stop: logged when passed */
+    const slow=f.spd==null||f.spd<8;                       /* real stop: parked for 2.5 min inside the radius */
+    if(!slow){dd.ft=null;dd.q=null;return;}
+    if(!dd.ft||(dd.q&&hav(dd.q,P)*1000>200)){dd.ft=now;dd.q=P;dd.m=n;}
+    if(now-dd.ft>=150000)logAuto(s,Math.max(dd.m,s.min-45));
+  });
+}
+function onFix(p){
+  const c=p.coords,t=Date.now();GPS.err='';
+  GPS.fix={lat:c.latitude,lng:c.longitude,acc:c.accuracy,spd:(c.speed!=null&&!isNaN(c.speed))?c.speed*3.6:null,t};
+  if(c.accuracy>200){renderGps();return;}
+  const m=Math.floor(t/60000)+330,la=+c.latitude.toFixed(5),ln=+c.longitude.toFixed(5);
+  state.pos={lat:la,lng:ln,t:isoOf(m),u:t,g:1};
+  const lt=state.trail[state.trail.length-1];
+  if(!lt||hav([lt[0],lt[1]],[la,ln])>0.25||m-lt[2]>=5){state.trail.push([la,ln,m]);if(state.trail.length>900)state.trail.shift();}
+  if(mode==='live'){
+    autoCheck(GPS.fix,m);
+    const L=liveDay(),g=gpsDrift(L,GPS.fix,m);
+    if(g&&!g.off){const a=state.drift[L]||(state.drift[L]=[]);const l=a[a.length-1];if(!l||m-l[0]>=2){a.push([m,Math.round(g.delta)]);if(a.length>500)a.shift();}}
+  }
+  if(t-GPS.lastSave>15000){saveLocal();GPS.lastSave=t;}
+  if(t-SYNC.lastPush>60000){SYNC.lastPush=t;syncNow();}
+  if(t-GPS.lastRender>4000){GPS.lastRender=t;renderLive();}
+}
+function onGpsErr(e){
+  if(e.code===1){GPS.err='denied';stopGps(true);}
+  else GPS.err=e.code===2?'No GPS signal yet. It usually comes back within a minute.':'GPS is slow to answer. Still trying.';
+  renderGps();
+}
+async function wake(){try{if('wakeLock' in navigator&&!GPS.wl){GPS.wl=await navigator.wakeLock.request('screen');GPS.wl.addEventListener('release',()=>{GPS.wl=null;});}}catch(e){}}
+function startGps(){
+  if(GPS.id!=null)return;
+  if(mode==='preview'){GPS.err='Switch to Live trip first.';renderGps();return;}
+  if(!navigator.geolocation){GPS.err='unsupported';renderGps();return;}
+  GPS.err='';GPS.on=true;
+  try{localStorage.setItem('kerala-gps-on','1');}catch(e){}
+  GPS.id=navigator.geolocation.watchPosition(onFix,onGpsErr,{enableHighAccuracy:true,maximumAge:3000,timeout:30000});
+  wake();renderGps();
+}
+function stopGps(keepFlag){
+  if(GPS.id!=null&&navigator.geolocation)navigator.geolocation.clearWatch(GPS.id);
+  GPS.id=null;GPS.on=false;if(GPS.wl){try{GPS.wl.release();}catch(e){}GPS.wl=null;}
+  if(!keepFlag){try{localStorage.removeItem('kerala-gps-on');}catch(e){}}
+  renderGps();
+}
+function renderGps(){
+  const el=document.getElementById('gps');if(!el)return;
+  const inClaude=!!(window.claude&&window.claude.use);
+  let h='<div class="gpshead"><b>Live GPS</b><span class="chip s-'+(GPS.on&&gpsFresh()?'ok':'idle')+'">'+(GPS.on?(gpsFresh()?'Tracking':'Waiting for GPS'):'Off')+'</span></div>';
+  let msg='';
+  if(inClaude)msg='GPS is blocked inside Claude pages. Open the hosted copy of this tracker on your phone for live tracking.';
+  else if(GPS.err==='denied')msg='Location is blocked for this page. In Chrome tap the lock icon by the address, open Permissions, allow Location, then tap Start again.';
+  else if(GPS.err==='unsupported')msg='This browser has no location support.';
+  else if(GPS.err)msg=GPS.err;
+  else if(GPS.on&&GPS.fix){const age=Math.max(0,Math.round((Date.now()-GPS.fix.t)/1000));msg='Last fix '+age+' s ago, within '+Math.round(GPS.fix.acc)+' m'+(GPS.fix.spd!=null?', '+Math.round(GPS.fix.spd)+' km/h':'')+'. Stops log themselves when you arrive.';}
+  else if(GPS.on)msg='Looking for a GPS fix. Keep the sky in view for the first minute.';
+  else msg='Tap Start once each day and leave the screen on in the car mount. It uses the GPS chip, so it works without mobile signal.';
+  h+='<p class="hint" style="margin:6px 0 8px">'+esc(msg)+'</p>';
+  h+='<button class="btn '+(GPS.on?'':'primary')+'" type="button" data-act="'+(GPS.on?'gpsoff':'gpson')+'"'+(inClaude?' disabled':'')+'>'+(GPS.on?'Stop live tracking':'Start live tracking')+'</button>';
+  el.innerHTML=h;
+}
+function renderLive(){renderHead();renderBanner();renderMap();if(!listFocused())renderList();renderTabs();chartLive();renderGps();}
+
+/* Live drift chart: minutes late or early across the day, from GPS samples and check-ins. */
+function driftSeries(di){
+  const out=[];
+  if(mode==='preview'){rowsOf(di).forEach(r=>{if(r.dl!=null)out.push([r.am,r.dl]);});return out;}
+  (state.drift[di]||[]).forEach(p=>out.push([p[0],p[1]]));
+  rowsOf(di).forEach(r=>{if(r.dl!=null&&r.c&&!r.c.g)out.push([r.am,r.dl]);});
+  return out.sort((a,b)=>a[0]-b[0]);
+}
+function chartLive(){
+  const el=document.getElementById('ch0');if(!el)return;
+  const d=DAYS[selDay],s0=d.stops[0].min-30,s1=d.stops[d.stops.length-1].end+30,pts=driftSeries(selDay);
+  const W=1000,H=230,L=48,R=12,T=14,B=30;
+  let m=Math.max(30,...pts.map(p=>Math.abs(p[1])));m=Math.ceil((m+5)/15)*15;
+  const X=v=>L+(v-s0)*(W-L-R)/(s1-s0),Y=v=>T+(m-v)*(H-T-B)/(2*m);
+  let g='';const st=m>90?60:30;
+  for(let v=-m;v<=m;v+=st)g+='<line class="ax" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'"/><text class="tick" x="42" y="'+(Y(v)+4).toFixed(1)+'" text-anchor="end">'+(v>0?'+':v<0?'\u2212':'')+Math.abs(v)+'</text>';
+  g+='<rect class="bandf" x="'+L+'" y="'+Y(15).toFixed(1)+'" width="'+(W-L-R)+'" height="'+(Y(-15)-Y(15)).toFixed(1)+'"/>';
+  g+='<line class="ax" style="stroke:var(--mut)" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(0).toFixed(1)+'" y2="'+Y(0).toFixed(1)+'"/>';
+  for(let t=Math.ceil(s0/120)*120;t<=s1;t+=120){const hh=((t-d.t0)%1440+1440)%1440;g+='<text class="tick" x="'+X(t).toFixed(1)+'" y="'+(H-10)+'" text-anchor="middle">'+p2(Math.floor(hh/60))+':00</text>';}
+  d.stops.forEach(s=>{g+='<line class="due" style="opacity:.25" x1="'+X(s.min).toFixed(1)+'" x2="'+X(s.min).toFixed(1)+'" y1="'+T+'" y2="'+(H-B)+'"/>';});
+  if(pts.length>1)g+='<polyline class="lact" points="'+pts.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')+'"/>';
+  if(pts.length){const l=pts[pts.length-1];g+='<circle class="pa '+cls(l[1])+'" cx="'+X(l[0]).toFixed(1)+'" cy="'+Y(l[1]).toFixed(1)+'" r="6"><title>'+esc(hm(l[0])+', '+fmtDelta(l[1]))+'</title></circle>';}
+  const n=nowMin();if(mode==='live'&&n>=s0&&n<=s1)g+='<line class="due" x1="'+X(n).toFixed(1)+'" x2="'+X(n).toFixed(1)+'" y1="'+T+'" y2="'+(H-B)+'"/>';
+  const capt=pts.length?('Latest: '+fmtDelta(pts[pts.length-1][1])+' at '+hm(pts[pts.length-1][0])+'. Above zero is late, below is early. Faint lines are the planned stop times.'):'The line fills in as the GPS or your check-ins report where you are against the plan. The green band is the 15 minute tolerance.';
+  el.innerHTML='<h3>Live drift through the day, Day '+(selDay+1)+'</h3><p class="cap">'+esc(capt)+'</p><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Minutes late or early against the plan over the day">'+g+'</svg><div class="leg"><span>Line: minutes late (+) or early (\u2212) from GPS and check-ins</span></div>';
+}
+
+/* ===== Google Drive sync through your own Apps Script link ===== */
+const SYNC={url:'',key:'',busy:false,ok:null,msg:'',sent:{},t:null,lastPush:0};
+function syncLoad(){try{const j=JSON.parse(localStorage.getItem('kerala-sync')||'null');if(j){SYNC.url=j.url||'';SYNC.key=j.key||'';}}catch(e){}
+  const m=/^#sync=(.+)$/.exec(location.hash);
+  if(m){try{const j=JSON.parse(atob(m[1]));if(j&&j.u&&j.k){SYNC.url=j.u;SYNC.key=j.k;syncStore();}history.replaceState(null,'',location.pathname+location.search);}catch(e){}}}
+function syncStore(){try{localStorage.setItem('kerala-sync',JSON.stringify({url:SYNC.url,key:SYNC.key}));}catch(e){}}
+const syncOn=()=>!!(SYNC.url&&SYNC.key&&mode==='live'&&!(window.claude&&window.claude.use));
+function syncSoon(){if(!syncOn())return;clearTimeout(SYNC.t);SYNC.t=setTimeout(syncNow,1500);}
+async function syncNow(){
+  if(!syncOn()||SYNC.busy)return;SYNC.busy=true;
+  try{
+    const dr={};Object.keys(state.drift).forEach(d=>{const a=state.drift[d].filter(p=>p[0]>(SYNC.sent[d]||0));if(a.length)dr[d]=a;});
+    const r=await fetch(SYNC.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({k:SYNC.key,checks:state.checks,drift:dr,pos:state.pos})});
+    const d=await r.json();if(d.error)throw new Error(d.error);
+    Object.keys(dr).forEach(k=>{SYNC.sent[k]=dr[k][dr[k].length-1][0];});
+    let ch=mergeChecks(d.checks||{});
+    Object.keys(d.drift||{}).forEach(day=>{const m={};(state.drift[day]||[]).forEach(p=>m[p[0]]=p[1]);d.drift[day].forEach(p=>{if(m[p[0]]==null){m[p[0]]=p[1];ch=true;}});state.drift[day]=Object.keys(m).map(Number).sort((a,b)=>a-b).map(k=>[k,m[k]]);});
+    if(d.pos&&(!state.pos||(d.pos.u||0)>(state.pos.u||0))){state.pos=d.pos;ch=true;}
+    SYNC.ok=true;SYNC.msg='Saved to Google Drive at '+hm(nowMin())+'.';saveLocal();
+    if(ch)renderAll();else renderSync();
+  }catch(e){SYNC.ok=false;SYNC.msg=(e&&e.message==='key')?'Google Drive refused the key. Check it matches the script.':'Could not reach Google Drive. Your data is safe on this phone and will upload when signal returns.';renderSync();}
+  SYNC.busy=false;
+}
+function renderSync(){
+  const el=document.getElementById('syncbox');if(!el)return;
+  if(document.activeElement&&el.contains(document.activeElement)&&document.activeElement.tagName==='INPUT'){const s=document.getElementById('syncMsg');if(s)s.textContent=SYNC.msg;return;}
+  const inClaude=!!(window.claude&&window.claude.use);
+  const on=!!(SYNC.url&&SYNC.key);
+  let h='<b>Google Drive sync</b> <span class="chip s-'+(on&&SYNC.ok!==false?(SYNC.ok?'ok':'idle'):(on?'late':'idle'))+'" style="margin-left:6px">'+(on?(SYNC.ok?'Connected':(SYNC.ok===false?'Offline':'Connecting')):'Not set up')+'</span>';
+  if(inClaude){h+='<p class="msg" style="margin:6px 0 0">Inside Claude this page already shares through Claude. Drive sync is for the hosted copy.</p>';el.innerHTML=h;return;}
+  h+='<p class="msg" style="margin:6px 0 0">All phones that connect to the same link read and write one file in your Google Drive, so you see the same timeline everywhere.</p>';
+  h+='<label for="syncUrl">Web app link from your Apps Script</label><input id="syncUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec" value="'+esc(SYNC.url)+'">';
+  h+='<label for="syncKey">Secret key (the same text as KEY in the script)</label><input id="syncKey" type="text" autocomplete="off" value="'+esc(SYNC.key)+'">';
+  h+='<div class="row"><button class="btn small primary" type="button" data-act="syncsave">Save and connect</button>'+(on?'<button class="btn small" type="button" data-act="synccopy">Copy setup link for other phones</button><button class="btn small" type="button" data-act="syncoff">Disconnect</button>':'')+'</div><p class="msg" id="syncMsg" style="margin:6px 0 0">'+esc(SYNC.msg)+'</p>';
+  el.innerHTML=h;
+}
+
+/* ===== Header and tabs ===== */
+function renderHead(){
+  const n=nowMin();const el=document.getElementById('clock');
+  const start=dayStart(0)+hhmm('03:00');
+  let t=dateLabel(n)+', '+hm(n)+' IST';
+  if(mode==='preview')t='Preview clock: '+t;
+  else if(n<start){const left=start-n;t+=' \u00b7 departure in '+Math.floor(left/1440)+' d '+Math.floor((left%1440)/60)+' h';}
+  el.textContent=t;
+  document.getElementById('modeLive').setAttribute('aria-pressed',mode==='live');
+  document.getElementById('modePrev').setAttribute('aria-pressed',mode==='preview');
+  setSync(syncNote);
+}
+function renderTabs(){
+  const live=liveDay();const el=document.getElementById('tabs');
+  el.innerHTML=DAYS.map((d,i)=>{const I=dayInfo(i);return '<button class="tab" role="tab" type="button" data-act="tab" data-day="'+i+'" aria-selected="'+(i===selDay)+'"><span class="d">D'+(i+1)+(i===live?'<span class="today">TODAY</span>':'')+'</span><span class="w">'+d.dow+' '+d.date+'</span><span class="st '+(I.status==='idle'?'':I.status)+'"></span></button>';}).join('');
+}
+
+/* ===== Banner ===== */
+function cell(l,v,s,c){return '<div class="cell"><div class="l">'+esc(l)+'</div><div class="v '+(c?'s-'+c:'')+'">'+esc(v)+'</div>'+(s?'<div class="s">'+esc(s)+'</div>':'')+'</div>';}
+function renderBanner(){
+  const I=dayInfo(selDay),d=I.d,n=nowMin(),key=d.key;
+  const el=document.getElementById('banner');
+  const live=I.phase==='live';
+  let chipCls=I.status,chipTxt=CLSLABEL[I.status],line='',cells='';
+  const lastTxt=I.last?I.last.s.name+' at '+hm(I.last.am):'Nothing logged yet';
+  if(I.phase==='before'&&!I.logged){
+    chipCls='idle';chipTxt='Planned';
+    line='First stop '+hm(d.stops[0].min)+' ('+d.stops[0].name+'). Key arrival '+key.t+': '+key.name+'.';
+    if(selDay===0&&mode==='live'&&n<d.stops[0].min){const left=d.stops[0].min-n;line='Departure from Bengaluru at 03:00 on '+d.date+', in '+Math.floor(left/1440)+' d '+Math.floor((left%1440)/60)+' h '+p2(left%60)+' min.';}
+    cells=cell('Stops',String(d.stops.length),I.skippable.length+' optional')+cell('Expected drive',d.pdf,'from your PDF')+cell('Key arrival',key.t,key.name);
+  }else{
+    const projBase=I.cur==null?0:I.cur;
+    const keyDone=I.keyRow&&I.keyRow.st==='done';
+    const proj=key.min+projBase;
+    const rec=I.skippable.reduce((a,r)=>a+r.s.dur,0);
+    let nextTxt='Day complete',nextSub='';
+    if(I.next){nextTxt=I.next.s.name;nextSub='Plan '+I.next.s.t+(I.cur!=null&&I.cur!==0?', expect ~'+hm(I.next.s.min+I.cur):'');}
+    const lastSub=I.last?fmtDelta(I.lastDelta)+' vs plan '+I.last.s.t:'';
+    cells=cell('Drift now',I.cur==null?'--':fmtDelta(I.cur),(I.gd&&!I.gd.off)?('live GPS, '+(I.gd.at?'at '+shortName(I.gd.at.name):'about '+Math.round(I.gd.rem)+' km to '+shortName(I.gd.next.name))):(I.over?'No check-in for '+I.over.s.name+' yet':'at last check-in'),I.status==='idle'?'':I.status)
+      +cell('Last check-in',I.last?I.last.s.name:'None',I.last?('at '+hm(I.last.am)+' ('+lastSub+')'):lastTxt)
+      +cell('Next up',nextTxt,nextSub)
+      +cell(keyDone?'Arrived':'Projected arrival',keyDone?hm(I.keyRow.am):hm(proj),(keyDone?fmtDelta(I.keyRow.dl)+' vs ':'plan ')+key.t+' at '+key.name,keyDone?cls(I.keyRow.dl):cls(projBase));
+    if(live&&I.cur!=null&&I.cur>15&&rec>0){
+      cells+=cell('Time you can win back',fmtDur(rec),I.skippable.map(r=>r.s.name).join(', '));
+    }
+    if(!I.logged&&!I.over&&!(I.gd&&!I.gd.off))line='No check-ins yet. Start live tracking, or tap Reached at each stop, to compare with the plan.';
+    else if(I.status==='ok')line='You are within 15 minutes of the plan.';
+    else if(I.status==='ahead')line='You are ahead of the plan. Use the slack for an optional stop or a longer meal.';
+    else if(I.status==='late')line='Slightly behind. Keep stops short and skip anything optional if it grows.';
+    else if(I.status==='behind')line='More than 45 minutes behind. Skip optional stops and call ahead about check-in and dinner.';
+    if(I.phase==='after'&&I.logged)line='Day finished. Final drift '+fmtDelta(I.lastDelta)+'. '+I.doneN+' of '+I.total+' planned stops logged.';
+  }
+  let warns=(d.warn||[]).slice();
+  if(live&&I.cur!=null){
+    const keyDone=I.keyRow&&I.keyRow.st==='done';const proj=key.min+I.cur;
+    if(!keyDone&&hm(proj)>'18:15'&&selDay<8&&selDay!==4&&selDay!==7)warns.unshift('At this pace you reach '+key.name+' at '+hm(proj)+', after dark. Think about skipping optional stops.');
+    const dl=d.stops.find(s=>s.dl);
+    if(dl&&I.cur>0){const bm=dl.min+I.cur;if(hm(bm)>'16:30'&&bm<dayStart(selDay)+1440)warns.unshift('You may reach the Bandipur stretch after 16:30. It is closed about 9 PM to 6 AM.');}
+  }
+  if(I.gd&&I.gd.off&&I.gd.d!=null)warns.unshift('You are about '+Math.round(I.gd.d)+' km from the planned route, so live drift is paused. Stops still log when you reach them.');
+  const redWarn=warns.length&&(I.status==='behind');
+  el.className='card banner '+(I.status==='idle'?'':I.status);
+  el.innerHTML='<div class="top"><h2>Day '+(selDay+1)+': '+esc(d.title)+'</h2><span class="chip s-'+chipCls+'">'+esc(chipTxt)+'</span></div>'
+    +(mode==='preview'?'<p class="line"><b>Sample preview.</b> Made-up check-ins for days 1 and 2, with the clock set to Thu 24 Dec at 14:05. Switch to Live trip to log real times.</p>':'')
+    +'<p class="line">'+esc(line)+'</p><div class="cells">'+cells+'</div>'
+    +'<div class="meta"><span>PDF distance: <b>'+esc(d.pdf)+'</b></span><span>Stay: <b>'+esc(d.stay)+'</b></span></div>'
+    +(d.diff?'<p class="meta" style="margin-top:8px">'+esc(d.diff)+'</p>':'')
+    +(warns.length?'<div class="warnbox '+(redWarn?'red':'')+'"><b>Watch for</b><ul>'+warns.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul></div>':'');
+}
+
+/* ===== Map ===== */
+function bbox(pts,minSpan){
+  let la0=90,la1=-90,ln0=180,ln1=-180;pts.forEach(p=>{la0=Math.min(la0,p[0]);la1=Math.max(la1,p[0]);ln0=Math.min(ln0,p[1]);ln1=Math.max(ln1,p[1]);});
+  const c=[(la0+la1)/2,(ln0+ln1)/2];if(la1-la0<minSpan){la0=c[0]-minSpan/2;la1=c[0]+minSpan/2;}if(ln1-ln0<minSpan){ln0=c[1]-minSpan/2;ln1=c[1]+minSpan/2;}
+  return {la0,la1,ln0,ln1};
+}
+function mkProj(b,W,H,pad){const kx=Math.cos((b.la0+b.la1)/2*Math.PI/180);const dx=(b.ln1-b.ln0)*kx,dy=b.la1-b.la0;const k=Math.min((W-2*pad)/dx,(H-2*pad)/dy);const ox=(W-dx*k)/2,oy=(H-dy*k)/2;return (la,ln)=>[ox+(ln-b.ln0)*kx*k,oy+(b.la1-la)*k];}
+function renderMap(){
+  const W=360,H=440,svg=document.getElementById('map');
+  const d=DAYS[selDay],we=whereWeAre(),n=nowMin();
+  const tripMode=mapMode==='trip';
+  let pts=tripMode?[].concat(...DAYS.map(x=>x.stops.map(s=>s.ll))):d.stops.map(s=>s.ll);
+  if(!tripMode&&we&&hav(we.ll,d.stops[0].ll)<500)pts=pts.concat([we.ll]);
+  const b=bbox(pts,tripMode?0:0.14);const P=mkProj(b,W,H,tripMode?34:38);
+  const f=a=>a.map(p=>P(p[0],p[1]).map(v=>v.toFixed(1)).join(',')).join(' ');
+  let h='';
+  const coast=COAST.concat([[13.6,74.7],[13.6,80],[7.5,80],[7.5,77.7]]);
+  h+='<polygon class="land" points="'+f(coast)+'"/>';
+  const lbl=(t,la,ln)=>{const q=P(la,ln);return '<text class="reg" x="'+q[0].toFixed(0)+'" y="'+q[1].toFixed(0)+'">'+t+'</text>';};
+  h+=lbl('KERALA',10.35,76.45)+lbl('TAMIL NADU',10.9,78.0)+lbl('KARNATAKA',12.3,76.2);
+  const sea=P(10.2,75.1);h+='<text class="reg" x="'+Math.max(6,sea[0]).toFixed(0)+'" y="'+sea[1].toFixed(0)+'" style="opacity:.55">ARABIAN SEA</text>';
+  const ck=checks();
+  const dayList=tripMode?DAYS:[d];
+  dayList.forEach(dd=>{
+    h+='<polyline class="plan'+(tripMode&&dd!==d?' faint':'')+'" points="'+f(dd.stops.map(s=>s.ll))+'"/>';
+    const done=dd.stops.filter(s=>ck[s.id]&&ck[s.id].s==='done');
+    if(done.length>1){const I=dayInfo(dd.i);h+='<polyline class="real '+(I.status)+'" points="'+f(done.map(s=>s.ll))+'"/>';}
+  });
+  const tr=state.trail.filter(p=>tripMode||(p[2]>=d.t0&&p[2]<d.t0+1440));
+  if(tr.length>1)h+='<polyline class="trail" points="'+f(tr)+'"/>';
+  if(tripMode){
+    DAYS.forEach(dd=>{const k=dd.key;const q=P(k.ll[0],k.ll[1]);const I=dayInfo(dd.i);const isSel=dd.i===selDay;
+      h+='<g class="stop '+(I.keyRow&&I.keyRow.st==='done'?'done '+cls(I.keyRow.dl):'')+(isSel?' sel':'')+'" data-day="'+dd.i+'" data-act="mapday"><circle class="ring" cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="11"/><circle class="dot" cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="7"/><text class="n" x="'+q[0].toFixed(1)+'" y="'+(q[1]+3).toFixed(1)+'" text-anchor="middle">'+(dd.i+1)+'</text></g>';});
+    const names=[['Bengaluru',BLR,6,4],['Munnar',DAYS[0].key.ll,-52,-8],['Vagamon',DAYS[2].key.ll,-52,2],['Varkala',DAYS[3].key.ll,-48,10],['Alleppey',DAYS[5].key.ll,-52,2],['Calicut',DAYS[6].key.ll,-44,4]];
+    names.forEach(nm=>{const q=P(nm[1][0],nm[1][1]);h+='<text x="'+(q[0]+nm[2]).toFixed(0)+'" y="'+(q[1]+nm[3]).toFixed(0)+'">'+nm[0]+'</text>';});
+  }else{
+    d.stops.forEach((s,k)=>{const q=P(s.ll[0],s.ll[1]);const c=ck[s.id];const st=c&&c.s==='done'?'done '+cls(minOfIso(c.a)-s.min):(c&&c.s==='skip'?'skip':'');
+      h+='<g class="stop '+st+(selStop===s.id?' sel':'')+'" data-stop="'+s.id+'" data-act="mapstop"><circle class="ring" cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="12"/><circle class="dot" cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="8"/><text class="n" x="'+q[0].toFixed(1)+'" y="'+(q[1]+3).toFixed(1)+'" text-anchor="middle">'+(k+1)+'</text></g>';});
+  }
+  const L=liveDay();
+  if(L>=0&&L<=8&&(tripMode||L===selDay)){
+    const g=planPos(L,n);const q=P(g.ll[0],g.ll[1]);
+    if(n>=DAYS[L].stops[0].min-30&&n<=DAYS[L].stops[DAYS[L].stops.length-1].end)h+='<g class="ghost"><circle cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="13"/><text x="'+(q[0]+16).toFixed(0)+'" y="'+(q[1]+3).toFixed(0)+'">Plan</text></g>';
+  }
+  if(we){const q=P(we.ll[0],we.ll[1]);if(q[0]>-20&&q[0]<W+20&&q[1]>-20&&q[1]<H+20)h+='<g class="we"><circle class="pulse" cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="9"/><circle class="c" cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="7"/><text x="'+(q[0]+13).toFixed(0)+'" y="'+(q[1]-9).toFixed(0)+'">We are here</text></g>';}
+  svg.innerHTML=h;
+  document.getElementById('mmDay').setAttribute('aria-pressed',!tripMode);
+  document.getElementById('mmTrip').setAttribute('aria-pressed',tripMode);
+  // where text
+  const wh=document.getElementById('where');let wt='';
+  if(we){wt='<b>We are here: '+esc(we.label)+'</b>'+(we.src==='checkin'?'Logged '+esc(dateLabel(we.m))+' at '+hm(we.m)+'.':(we.pos&&we.pos.g?'GPS updated '+hm(we.m)+'.':'Shared '+esc(dateLabel(we.m))+' at '+hm(we.m)+'.'));}
+  else wt='<b>No position yet</b>It appears once live tracking finds a GPS fix, or after a check-in.';
+  if(L>=0&&L<=8){const g=planPos(L,n);const near=g.at?g.near.name:'between '+g.from.name+' and '+g.to.name;wt+='<br>Plan says: '+esc(near)+' at '+hm(n)+'.';if(we&&mode!=='preview'||(we&&mode==='preview')){const km=hav(we.ll,g.ll);wt+=' We are about '+Math.round(km)+' km from that point.';}}
+  wh.innerHTML=wt;
+  // links
+  const ml=document.getElementById('maplinks');let lk='';
+  const ref=(selStop&&STOPS[selStop]&&STOPS[selStop].day===selDay)?STOPS[selStop]:null;
+  const I=dayInfo(selDay);const nx=ref||(I.next&&I.next.s)||d.key;
+  lk+='<a class="btn primary small" target="_blank" rel="noopener" href="'+esc(mapsNav(nx.q))+'">Navigate to '+esc(shortName(nx.name))+'</a>';
+  lk+='<a class="btn small" target="_blank" rel="noopener" href="'+esc(dayRouteUrl(d))+'">Open day route</a>';
+  if(we)lk+='<a class="btn small" target="_blank" rel="noopener" href="'+esc(mapsSearch(we.ll[0].toFixed(5)+','+we.ll[1].toFixed(5)))+'">Show our spot in Google Maps</a>';
+  ml.innerHTML=lk;
+}
+function shortName(s){return s.length>30?s.slice(0,28)+'...':s;}
+function dayRouteUrl(d){
+  const pts=d.stops.filter((s,i,a)=>i===0||i===a.length-1||s.type!=='break'||true);
+  let list=pts.slice();
+  if(list.length>10){const keep=[list[0]];const mid=list.slice(1,-1);const want=8;for(let i=0;i<want;i++){keep.push(mid[Math.floor(i*mid.length/want)]);}keep.push(list[list.length-1]);list=keep;}
+  const o=list[0],dd=list[list.length-1],w=list.slice(1,-1).map(s=>s.q).join('|');
+  return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+encodeURIComponent(o.q)+'&destination='+encodeURIComponent(dd.q)+(w?'&waypoints='+encodeURIComponent(w):'');
+}
+
+/* ===== Timeline ===== */
+function listFocused(){const a=document.activeElement;return a&&a.closest&&a.closest('#rows')&&(a.tagName==='INPUT');}
+function renderList(){
+  const I=dayInfo(selDay),d=I.d,n=nowMin();
+  document.getElementById('tlhead').innerHTML='<h2>'+esc(d.dow+' '+d.date+', '+d.title)+'</h2><div class="msg">'+d.stops.length+' stops. Expected times on the left. Tap Reached when you arrive and the actual time is stamped on the right.</div>';
+  const canEdit=mode==='live';
+  document.getElementById('rows').innerHTML=I.rows.map(r=>{
+    const s=r.s;let rc='',act='';
+    if(r.st==='done'){rc=cls(r.dl);
+      act='<div class="doneline"><input class="actual" type="time" data-id="'+s.id+'" value="'+hm(r.am)+'" aria-label="Actual time for '+esc(s.name)+'"'+(canEdit?'':' disabled')+'><span class="delta s-'+rc+'">'+esc(fmtDelta(r.dl))+'</span><span class="chip s-'+rc+'">'+CLSLABEL[rc]+'</span>'+(r.c&&r.c.g?'<span class="chip s-idle" title="Logged automatically from GPS">GPS</span>':'')+'<button class="link" type="button" data-act="undo" data-id="'+s.id+'"'+(canEdit?'':' disabled')+'>Undo</button></div>'
+        +'<input class="note" type="text" data-id="'+s.id+'" placeholder="Add a note (traffic, queue, detour)" value="'+esc(r.c&&r.c.n||'')+'" aria-label="Note for '+esc(s.name)+'"'+(canEdit?'':' disabled')+'>';
+    }else if(r.st==='skip'){rc='';act='<div class="doneline"><span class="chip s-idle">Skipped</span><button class="link" type="button" data-act="undo" data-id="'+s.id+'"'+(canEdit?'':' disabled')+'>Undo</button></div>';}
+    else{
+      const od=n-s.min;
+      act='<div class="btns"><button class="btn primary" type="button" data-act="reach" data-id="'+s.id+'"'+(canEdit?'':' disabled')+'>Reached</button>'+(s.opt?'<button class="btn" type="button" data-act="skip" data-id="'+s.id+'"'+(canEdit?'':' disabled')+'>Skip</button>':'')+'</div>';
+      if(I.phase!=='before'&&od>15&&!s.opt&&s.min<=n)act+='<div class="late-note s-'+cls(od)+'">'+esc(fmtDur(od))+' past plan, not logged yet</div>';
+      else if(s.min>n&&s.min-n<=60&&I.phase!=='before')act+='<div class="late-note msg">Due in '+esc(fmtDur(s.min-n))+'</div>';
+    }
+    return '<li class="row '+rc+(s.opt?' opt':'')+(selStop===s.id?' sel':'')+'" id="row-'+s.id+'" data-stop="'+s.id+'"><div class="exp"><div class="t num">'+s.t+'</div><div><div class="nm"><span class="pill tp">'+TYPE[s.type]+'</span>'+esc(s.name)+'</div><div class="pl">'+esc(s.place)+'</div>'+(s.note?'<div class="nt">'+esc(s.note)+'</div>':'')+'<div class="du">'+(s.dur?esc(fmtDur(s.dur))+' planned stop':'Passing point')+'</div><div class="lk"><a target="_blank" rel="noopener" href="'+esc(mapsSearch(s.q))+'">Open in Maps</a><a target="_blank" rel="noopener" href="'+esc(mapsNav(s.q))+'">Navigate</a></div></div></div><div class="act"><div class="lbl">Actual</div>'+act+'</div></li>';
+  }).join('');
+}
+
+/* ===== Charts ===== */
+function axisY(y0,y1,step,H,T,B,fmt,toY){let o='';for(let v=Math.ceil(y0/step)*step;v<=y1;v+=step){const y=toY(v);o+='<line class="ax" x1="44" x2="632" y1="'+y.toFixed(1)+'" y2="'+y.toFixed(1)+'"/><text class="tick" x="38" y="'+(y+4).toFixed(1)+'" text-anchor="end">'+fmt(v)+'</text>';}return o;}
+function chartDay(){
+  const I=dayInfo(selDay),d=I.d,t0=d.t0,rows=I.rows;
+  const el=document.getElementById('ch1');
+  const W=640,H=250,L=44,R=12,T=14,B=30,n=rows.length;
+  const exp=rows.map(r=>r.s.min-t0),act=rows.map(r=>r.am!=null?r.am-t0:null);
+  const all=exp.concat(act.filter(v=>v!=null));let lo=Math.min(...all)-30,hi=Math.max(...all)+30;
+  lo=Math.floor(lo/60)*60;hi=Math.ceil(hi/60)*60;
+  const X=k=>n===1?L:L+k*(W-L-R)/(n-1),Y=v=>T+(hi-v)*(H-T-B)/(hi-lo);
+  const step=(hi-lo)>600?120:60;
+  let g=axisY(lo,hi,step,H,T,B,v=>hm(v),Y);
+  const band=exp.map((v,k)=>X(k).toFixed(1)+','+Y(v+15).toFixed(1)).concat(exp.slice().reverse().map((v,k)=>X(n-1-k).toFixed(1)+','+Y(v-15).toFixed(1))).join(' ');
+  g+='<polygon class="bandf" points="'+band+'"/>';
+  g+='<polyline class="lexp" points="'+exp.map((v,k)=>X(k).toFixed(1)+','+Y(v).toFixed(1)).join(' ')+'"/>';
+  const ap=[];act.forEach((v,k)=>{if(v!=null)ap.push([X(k),Y(v),k,rows[k]]);});
+  if(ap.length>1)g+='<polyline class="lact" points="'+ap.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')+'"/>';
+  rows.forEach((r,k)=>{g+='<circle class="pe" cx="'+X(k).toFixed(1)+'" cy="'+Y(exp[k]).toFixed(1)+'" r="4"><title>Plan '+hm(r.s.min)+', '+esc(r.s.name)+'</title></circle>';g+='<text class="tick" x="'+X(k).toFixed(1)+'" y="'+(H-10)+'" text-anchor="middle">'+(k+1)+'</text>';});
+  ap.forEach(p=>{g+='<circle class="pa '+cls(p[3].dl)+'" cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="6"><title>Actual '+hm(p[3].am)+', '+esc(fmtDelta(p[3].dl))+', '+esc(p[3].s.name)+'</title></circle>';});
+  let capt;
+  if(!ap.length)capt='No check-ins yet. The grey dashed line is the plan and the green band is the 15 minute tolerance.';
+  else{let w=ap[0];ap.forEach(p=>{if(Math.abs(p[3].dl)>Math.abs(w[3].dl))w=p;});capt='Biggest gap: '+fmtDelta(w[3].dl)+' at stop '+(w[2]+1)+', '+w[3].s.name+'.';}
+  el.innerHTML='<h3>Plan vs actual clock, Day '+(selDay+1)+'</h3><p class="cap">'+esc(capt)+'</p><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Expected and actual clock time at each stop">'+g+'</svg><div class="leg"><span>Dashed grey: expected</span><span>Coloured dots: actual</span><span>Green band: within 15 min</span><span>Bottom numbers: stop number</span></div>';
+}
+function chartDelta(){
+  const I=dayInfo(selDay),rows=I.rows,el=document.getElementById('ch2');
+  const W=640,H=250,L=44,R=12,T=16,B=30,n=rows.length;
+  const dls=rows.filter(r=>r.dl!=null).map(r=>r.dl);
+  let m=Math.max(30,...dls.map(Math.abs));m=Math.ceil((m+5)/15)*15;
+  const Y=v=>T+(m-v)*(H-T-B)/(2*m),X=k=>L+(k+.5)*(W-L-R)/n,bw=Math.min(34,(W-L-R)/n*.62);
+  let g='';const st=m>90?60:30;
+  for(let v=-m;v<=m;v+=st){g+='<line class="ax" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'"/><text class="tick" x="38" y="'+(Y(v)+4).toFixed(1)+'" text-anchor="end">'+(v>0?'+':v<0?'\u2212':'')+Math.abs(v)+'</text>';}
+  g+='<line class="tol" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(15).toFixed(1)+'" y2="'+Y(15).toFixed(1)+'"/><line class="tol" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(-15).toFixed(1)+'" y2="'+Y(-15).toFixed(1)+'"/>';
+  g+='<line class="ax" style="stroke:var(--mut)" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(0).toFixed(1)+'" y2="'+Y(0).toFixed(1)+'"/>';
+  rows.forEach((r,k)=>{const x=X(k);
+    if(r.dl!=null){const y1=Y(Math.max(0,r.dl)),y2=Y(Math.min(0,r.dl));g+='<rect class="bar '+cls(r.dl)+'" x="'+(x-bw/2).toFixed(1)+'" y="'+y1.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+Math.max(2,y2-y1).toFixed(1)+'" rx="2"><title>'+esc(r.s.name)+': '+esc(fmtDelta(r.dl))+'</title></rect><text class="val" x="'+x.toFixed(1)+'" y="'+(r.dl>=0?y1-4:y2+12).toFixed(1)+'" text-anchor="middle">'+(r.dl>0?'+':r.dl<0?'\u2212':'')+Math.abs(Math.round(r.dl))+'</text>';}
+    else if(r.st==='skip'){g+='<rect class="skipm" x="'+(x-5).toFixed(1)+'" y="'+(Y(0)-5).toFixed(1)+'" width="10" height="10" transform="rotate(45 '+x.toFixed(1)+' '+Y(0).toFixed(1)+')"><title>Skipped: '+esc(r.s.name)+'</title></rect>';}
+    g+='<text class="tick" x="'+x.toFixed(1)+'" y="'+(H-10)+'" text-anchor="middle">'+(k+1)+'</text>';});
+  const capt=dls.length?('Positive bars are late, negative are early. Latest: '+fmtDelta(dls[dls.length-1])+'.'):'Bars appear as you log stops. Positive means late, negative means early.';
+  el.innerHTML='<h3>Minutes late or early, Day '+(selDay+1)+'</h3><p class="cap">'+esc(capt)+'</p><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Minutes late or early at each stop">'+g+'</svg><div class="leg"><span>Dotted lines: plus or minus 15 min</span><span>Hollow diamond: skipped</span></div>';
+}
+function chartTrip(){
+  const el=document.getElementById('ch3');const W=1000,H=250,L=48,R=12,T=16,B=34;
+  const infos=DAYS.map((d,i)=>dayInfo(i));
+  const dls=infos.map(I=>I.cur);const m0=Math.max(30,...dls.filter(v=>v!=null).map(Math.abs));const m=Math.ceil((m0+5)/15)*15;
+  const n=9,Y=v=>T+(m-v)*(H-T-B)/(2*m),X=k=>L+(k+.5)*(W-L-R)/n,bw=Math.min(60,(W-L-R)/n*.5);
+  let g='';const st=m>90?60:30;
+  for(let v=-m;v<=m;v+=st){g+='<line class="ax" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v).toFixed(1)+'" y2="'+Y(v).toFixed(1)+'"/><text class="tick" x="42" y="'+(Y(v)+4).toFixed(1)+'" text-anchor="end">'+(v>0?'+':v<0?'\u2212':'')+Math.abs(v)+'</text>';}
+  g+='<line class="tol" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(15).toFixed(1)+'" y2="'+Y(15).toFixed(1)+'"/><line class="tol" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(-15).toFixed(1)+'" y2="'+Y(-15).toFixed(1)+'"/>';
+  g+='<line class="ax" style="stroke:var(--mut)" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(0).toFixed(1)+'" y2="'+Y(0).toFixed(1)+'"/>';
+  infos.forEach((I,k)=>{const x=X(k),v=I.cur;
+    if(v!=null){const y1=Y(Math.max(0,v)),y2=Y(Math.min(0,v));g+='<rect class="bar '+cls(v)+'" x="'+(x-bw/2).toFixed(1)+'" y="'+y1.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+Math.max(2,y2-y1).toFixed(1)+'" rx="2"><title>Day '+(k+1)+': '+esc(fmtDelta(v))+'</title></rect><text class="val" x="'+x.toFixed(1)+'" y="'+(v>=0?y1-4:y2+12).toFixed(1)+'" text-anchor="middle">'+(v>0?'+':v<0?'\u2212':'')+Math.abs(Math.round(v))+'</text>';}
+    g+='<text class="tick" x="'+x.toFixed(1)+'" y="'+(H-14)+'" text-anchor="middle" style="font-weight:700">D'+(k+1)+'</text><text class="tick" x="'+x.toFixed(1)+'" y="'+(H-3)+'" text-anchor="middle">'+DAYS[k].date.replace(' Dec','')+'</text>';});
+  const logged=infos.filter(I=>I.cur!=null);
+  const capt=logged.length?('Drift at the latest check-in of each day. Days with no logs stay empty.'):'One bar per day appears once you start logging. Positive is late, negative is early.';
+  el.innerHTML='<h3>Drift across the whole trip</h3><p class="cap">'+esc(capt)+'</p><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Drift in minutes for each day of the trip">'+g+'</svg><div class="leg"><span>Minutes late (+) or early (\u2212)</span><span>Dotted: plus or minus 15 min</span></div>';
+}
+function chartDone(){
+  const el=document.getElementById('ch4');const W=1000,H=210,L=48,R=12,T=14,B=34;
+  const infos=DAYS.map((d,i)=>dayInfo(i));const n=9,X=k=>L+(k+.5)*(W-L-R)/n,bw=Math.min(60,(W-L-R)/n*.5),Y=p=>T+(1-p)*(H-T-B);
+  let g='';[0,.5,1].forEach(p=>{g+='<line class="ax" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(p).toFixed(1)+'" y2="'+Y(p).toFixed(1)+'"/><text class="tick" x="42" y="'+(Y(p)+4).toFixed(1)+'" text-anchor="end">'+Math.round(p*100)+'%</text>';});
+  infos.forEach((I,k)=>{const x=X(k);const p=I.total?I.doneN/I.total:0;const dueP=I.total?I.due/I.total:0;
+    g+='<rect class="track" x="'+(x-bw/2).toFixed(1)+'" y="'+Y(1).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+(Y(0)-Y(1)).toFixed(1)+'" rx="3" opacity=".5"/>';
+    if(p>0)g+='<rect class="bar '+(I.status==='idle'?'idle':I.status)+'" x="'+(x-bw/2).toFixed(1)+'" y="'+Y(p).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+(Y(0)-Y(p)).toFixed(1)+'" rx="3"><title>Day '+(k+1)+': '+I.doneN+' of '+I.total+' stops logged</title></rect>';
+    if(dueP>0)g+='<line class="due" x1="'+(x-bw/2-4).toFixed(1)+'" x2="'+(x+bw/2+4).toFixed(1)+'" y1="'+Y(dueP).toFixed(1)+'" y2="'+Y(dueP).toFixed(1)+'"/>';
+    g+='<text class="tick" x="'+x.toFixed(1)+'" y="'+(H-14)+'" text-anchor="middle" style="font-weight:700">D'+(k+1)+'</text><text class="tick" x="'+x.toFixed(1)+'" y="'+(H-3)+'" text-anchor="middle">'+I.doneN+'/'+I.total+'</text>';});
+  el.innerHTML='<h3>Stops logged vs stops due</h3><p class="cap">Bars show planned stops you have logged. The black tick marks how many should be done by now. A bar below its tick means you are missing check-ins or running late.</p><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Share of planned stops logged for each day">'+g+'</svg><div class="leg"><span>Optional stops are not counted</span></div>';
+}
+function renderTripTable(){
+  /* appended inside ch4 below the chart */
+  const infos=DAYS.map((d,i)=>dayInfo(i));
+  const rows=infos.map((I,i)=>{const d=I.d,k=I.keyRow;const end=k&&k.st==='done'?hm(k.am):'--';
+    return '<tr class="'+(i===selDay?'cur':'')+'"><td><b>D'+(i+1)+'</b> '+esc(d.dow+' '+d.date)+'</td><td class="wrapc">'+esc(d.title)+'</td><td class="num">'+esc(d.pdf)+'</td><td class="num">'+hm(d.key.min)+'</td><td class="num">'+end+'</td><td class="num s-'+I.status+'">'+(I.cur==null?'--':esc(fmtDelta(I.cur)))+'</td><td><span class="s-'+I.status+'" style="font-weight:600">'+CLSLABEL[I.status]+'</span></td></tr>';}).join('');
+  document.getElementById('ch4').insertAdjacentHTML('beforeend','<div class="tripwrap" style="margin-top:12px"><table class="trip"><thead><tr><th>Day</th><th>Route</th><th>PDF drive</th><th>Plan arrival</th><th>Actual</th><th>Drift</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table></div>');
+}
+function renderCharts(){chartLive();chartDay();chartDelta();chartTrip();chartDone();renderTripTable();}
+
+/* ===== Data panel ===== */
+function renderData(){
+  const box=document.getElementById('exportBox');if(document.activeElement===box)return;
+  box.value=JSON.stringify({v:1,checks:state.checks,pos:state.pos});
+}
+
+function renderAll(){renderSync();renderGps();renderHead();renderTabs();renderBanner();renderMap();if(!listFocused())renderList();renderCharts();renderData();}
+
+/* ===== Events ===== */
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;
+  if(a==='tab'){selDay=+t.dataset.day;selStop=null;try{history.replaceState(null,'','#day-'+(selDay+1));}catch(x){}renderAll();}
+  else if(a==='mode'){mode=t.dataset.mode;const L=liveDay();selDay=(L>=0&&L<=8)?L:(mode==='preview'?1:selDay);selStop=null;renderAll();}
+  else if(a==='syncsave'){const u=document.getElementById('syncUrl').value.trim(),k=document.getElementById('syncKey').value.trim();
+    if(!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec/.test(u)){SYNC.msg='That does not look like a web app link. It should start with https://script.google.com/macros/s/ and end with /exec';SYNC.ok=null;renderSync();return;}
+    if(!k){SYNC.msg='Enter the secret key.';renderSync();return;}
+    SYNC.url=u;SYNC.key=k;SYNC.ok=null;SYNC.msg='Connecting...';syncStore();renderSync();syncNow();}
+  else if(a==='synccopy'){const l=location.origin+location.pathname+'#sync='+btoa(JSON.stringify({u:SYNC.url,k:SYNC.key}));const m=document.getElementById('syncMsg');try{navigator.clipboard.writeText(l).then(()=>{m.textContent='Link copied. Open it once on the other phone. Keep it private, it holds your key.';}).catch(()=>{m.textContent='Copy failed. Type the link and key into the other phone by hand.';});}catch(x){m.textContent='Copy failed. Type the link and key into the other phone by hand.';}}
+  else if(a==='syncoff'){SYNC.url='';SYNC.key='';SYNC.ok=null;SYNC.msg='Disconnected. Data stays on this phone.';syncStore();renderSync();}
+  else if(a==='gpson'){startGps();}
+  else if(a==='gpsoff'){stopGps();}
+  else if(a==='mapmode'){mapMode=t.dataset.m;renderMap();}
+  else if(a==='mapstop'){selStop=t.dataset.stop;renderAll();const r=document.getElementById('row-'+selStop);if(r)r.scrollIntoView({block:'center',behavior:'smooth'});}
+  else if(a==='mapday'){selDay=+t.dataset.day;mapMode='day';selStop=null;renderAll();}
+  else if(a==='reach'){const s=STOPS[t.dataset.id];let m=nowMin();setCheck(s.id,{s:'done',a:isoOf(m),n:(state.checks[s.id]&&state.checks[s.id].n)||''});}
+  else if(a==='skip'){setCheck(t.dataset.id,{s:'skip',a:null});}
+  else if(a==='undo'){setCheck(t.dataset.id,{s:'cleared',a:null,n:''});}
+  else if(a==='setpos'){
+    const inp=document.getElementById('posIn');const p=parsePos(inp.value);
+    if(mode==='preview'){inp.value='';inp.placeholder='Switch to Live trip to share a position';return;}
+    if(!p){inp.value='';inp.placeholder='Could not read that. Paste like 10.0889, 77.0595';return;}
+    state.pos={lat:p.lat,lng:p.lng,t:isoOf(nowMin()),u:Date.now()};saveLocal();pushPos();inp.value='';inp.placeholder='Position saved. Paste another to update';renderAll();
+  }
+  else if(a==='copy'){const box=document.getElementById('exportBox');const msg=document.getElementById('copyMsg');box.select();try{navigator.clipboard.writeText(box.value).then(()=>msg.textContent='Copied.').catch(()=>msg.textContent='Select the text and copy it by hand.');}catch(x){msg.textContent='Select the text and copy it by hand.';}}
+  else if(a==='import'){
+    const msg=document.getElementById('importMsg');
+    try{const j=JSON.parse(document.getElementById('importBox').value);if(!j||!j.checks)throw 0;const c=mergeChecks(j.checks);if(j.pos&&(!state.pos||(j.pos.u||0)>(state.pos.u||0)))state.pos=j.pos;saveLocal();Object.keys(state.checks).forEach(id=>pushRemote(id,Object.assign({id},state.checks[id])));msg.textContent=c?'Restored.':'Nothing newer in that backup.';renderAll();}
+    catch(x){msg.textContent='That text is not a valid backup.';}
+  }
+  else if(a==='reset1'){const b=document.getElementById('reset1');if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Tap again to clear all';document.getElementById('resetMsg').textContent='This removes every logged time on this phone.';}else{const now=Date.now();Object.keys(state.checks).forEach(id=>{state.checks[id]={id,s:'cleared',a:null,n:'',u:now};pushRemote(id,state.checks[id]);});state.pos=null;state.trail=[];state.drift={};GPS.dwell={};saveLocal();b.dataset.arm='0';b.textContent='Clear all check-ins';document.getElementById('resetMsg').textContent='Cleared.';renderAll();}}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;if(!t.dataset||!t.dataset.id)return;
+  if(t.classList.contains('actual')&&t.value){const s=STOPS[t.dataset.id];setCheck(s.id,{s:'done',a:isoOf(s.day===undefined?0:DAYS[s.day].t0+hhmm(t.value))});}
+  else if(t.classList.contains('note')){setCheck(t.dataset.id,{n:t.value.slice(0,200)});}
+});
+window.addEventListener('hashchange',()=>{const m=/^#day-(\d)$/.exec(location.hash);if(m&&+m[1]>=1&&+m[1]<=9){selDay=+m[1]-1;renderAll();}});
+
+/* ===== Boot ===== */
+loadLocal();syncLoad();
+(function(){const L=liveDay();selDay=(L>=0&&L<=8)?L:0;const m=/^#day-(\d)$/.exec(location.hash);if(m&&+m[1]>=1&&+m[1]<=9)selDay=+m[1]-1;})();
+renderAll();
+initDb();
+syncNow();window.addEventListener('online',syncNow);setInterval(syncNow,45000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&GPS.on)wake();});
+try{if(localStorage.getItem('kerala-gps-on')==='1'&&!(window.claude&&window.claude.use))startGps();}catch(e){}
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!(window.claude&&window.claude.use))navigator.serviceWorker.register('sw.js').catch(()=>{});
+setInterval(()=>{if(mode==='live'){renderHead();renderBanner();renderMap();if(!listFocused())renderList();renderTabs();chartLive();renderGps();}},30000);
+</script>
+</body>
+</html>
