@@ -224,6 +224,7 @@ li.row.opt .nm::after{content:"optional";margin-left:8px;font:600 11px var(--f-b
       <div class="tl-head" id="tlhead"></div>
       <div class="cols"><div>Expected plan</div><div>Actual</div></div>
       <ol class="rows" id="rows"></ol>
+      <div id="addbox"></div>
     </section>
   </div>
 
@@ -277,6 +278,20 @@ table.trip tr.cur{background:color-mix(in srgb,var(--sign) 14%,var(--card))}
 .syncbox input{width:100%;min-height:40px;margin-top:6px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
 .syncbox label{font-size:13.5px;color:var(--mut);display:block;margin-top:8px}
 footer{margin-top:20px;font-size:13px;color:var(--mut)}
+
+#addbox{margin:12px 0}
+.addrow{margin:8px 0}
+.addform{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card)}
+.addform label{display:block;margin:10px 0 4px;font-size:13px;font-weight:600}
+.addform input,.addform select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);font:inherit;box-sizing:border-box}
+.addform .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.addform .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.addres{margin-top:6px}
+.resbtn{display:block;width:100%;text-align:left;min-height:48px;padding:8px 10px;margin:0 0 6px;border:1px solid var(--line);border-radius:8px;background:var(--card);font:inherit;cursor:pointer}
+.resbtn b{display:block}.resbtn span{display:block;font-size:13px;opacity:.75}
+.picked{margin-top:10px;padding:8px 10px;border-left:4px solid var(--accent);background:rgba(0,0,0,.04);border-radius:6px}
+.rmlist{margin-top:10px;font-size:14px}.rmitem{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.rmrow{margin-top:6px}.rm{font-size:13px;color:#a33}
 </style>
   <section class="card data" id="data">
     <h3>Trip data</h3>
@@ -438,6 +453,108 @@ const DAYS=[
 ];
 DAYS.forEach((d,di)=>{d.i=di;d.t0=dayStart(di);d.stops.forEach((s,k)=>{s.id='d'+(di+1)+'s'+(k+1);s.day=di;s.k=k;s.min=d.t0+hhmm(s.t);s.end=s.min+s.dur;});d.key=d.stops.find(s=>s.key)||d.stops[d.stops.length-1];});
 const STOPS={};DAYS.forEach(d=>d.stops.forEach(s=>STOPS[s.id]=s));
+/* ===== Edit the plan on the road: add, remove, restore stops. Rides in the same synced check-in data (keys start with ~) ===== */
+const BASE=DAYS.map(d=>d.stops.slice());
+const ADDED={};
+function planParts(){const add=[],del={};Object.keys(state.checks).forEach(k=>{const c=state.checks[k];if(!c)return;
+  if(k.indexOf('~add~')===0&&c.v)add.push(c.v);
+  else if(k.indexOf('~del~')===0&&c.off!==1)del[k.slice(5)]=1;});return {add,del};}
+function mkAdded(v){let s=ADDED[v.id];if(!s){s=ADDED[v.id]={id:v.id,added:true,opt:false,key:false,dl:false};}
+  s.t=v.t;s.type=v.type;s.name=v.name;s.place=v.place||'Added by us';s.dur=v.dur;s.ll=[v.lat,v.lng];s.q=v.q;s.note=v.note||'';s.day=v.day;
+  s.min=dayStart(v.day)+hhmm(v.t);s.end=s.min+s.dur;return s;}
+function applyPlan(){
+  const P=planParts();
+  DAYS.forEach((d,di)=>{
+    let list=BASE[di].filter(s=>!P.del[s.id]);
+    P.add.filter(v=>v.day===di).forEach(v=>list.push(mkAdded(v)));
+    if(list.length<2)list=BASE[di].slice();
+    list.sort((a,b)=>a.min-b.min);list.forEach((s,k)=>{s.k=k;});
+    d.stops=list;d.removed=BASE[di].filter(s=>P.del[s.id]&&list.indexOf(s)<0);
+    d.key=list.find(s=>s.key)||list[list.length-1];
+  });
+  Object.keys(STOPS).forEach(k=>{if(ADDED[k])delete STOPS[k];});
+  Object.keys(ADDED).forEach(k=>{STOPS[k]=ADDED[k];});
+}
+function setPlan(key,obj){if(mode==='preview')return;state.checks[key]=Object.assign({u:Date.now()},obj);applyPlan();saveLocal();syncSoon();renderAll();}
+const ADD={open:false,day:0,res:[],pick:null,msg:'',busy:false,arm:null,t:null,seq:0};
+function parseCoords(q){
+  let m=/@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/.exec(q)||/!3d(-?\d{1,3}\.\d+)!4d(-?\d{1,3}\.\d+)/.exec(q)||/[?&](?:q|query|ll|destination)=(-?\d{1,3}\.\d+)(?:,|%2C)\s*(-?\d{1,3}\.\d+)/.exec(q)||/^\s*(-?\d{1,3}\.\d+)\s*[, ]\s*(-?\d{1,3}\.\d+)\s*$/.exec(q);
+  if(!m)return null;const la=+m[1],ln=+m[2];if(Math.abs(la)>90||Math.abs(ln)>180)return null;return {lat:la,lng:ln};}
+function addDefaultTime(){const sel=document.getElementById('addAfter');if(!sel)return;const s=STOPS[sel.value];if(!s)return;const t=Math.min(23*60+50,s.end-dayStart(s.day)+(s.dur?10:15));const el=document.getElementById('addT');if(el)el.value=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');}
+function renderAddBox(){
+  const el=document.getElementById('addbox');if(!el)return;
+  const d=DAYS[selDay];if(ADD.open&&ADD.day!==selDay)ADD.open=false;
+  const canEdit=mode==='live'&&!(window.claude&&window.claude.use&&false);
+  let h='';
+  if(!ADD.open){
+    h+='<div class="addrow"><button class="btn primary" type="button" data-act="addopen"'+(canEdit?'':' disabled')+'>Add a stop to Day '+(selDay+1)+'</button></div>';
+    if(d.removed&&d.removed.length){h+='<div class="rmlist"><b>Removed from this day</b>'+d.removed.map(s=>'<div class="rmitem"><span>'+esc(s.t+' '+s.name)+'</span><button class="btn small" type="button" data-act="restore" data-id="'+s.id+'"'+(canEdit?'':' disabled')+'>Put back</button></div>').join('')+'</div>';}
+  }else{
+    const last=(function(){const r=dayInfo(selDay).rows;let k=0;r.forEach((x,i)=>{if(x.st==='done')k=i;});return d.stops[k];})();
+    h+='<div class="addform"><b>Add a stop to Day '+(selDay+1)+'</b>';
+    h+='<label for="addQ">Search a place, or paste a Google Maps link or latitude, longitude</label><input id="addQ" type="search" autocomplete="off" autocapitalize="off" placeholder="e.g. Kumarakom, Kottayam" value="'+esc(ADD.q||'')+'">';
+    h+='<div class="addres" id="addRes">'+addResHtml()+'</div>';
+    if(ADD.pick){
+      h+='<div class="picked"><b>'+esc(ADD.pick.name)+'</b><div class="msg">'+esc(ADD.pick.sub||'')+'</div></div>';
+      h+='<label for="addName">Name shown in the plan</label><input id="addName" type="text" maxlength="60" value="'+esc(ADD.pick.name)+'">';
+      h+='<div class="grid2"><div><label for="addType">Type</label><select id="addType"><option value="eat">Eat</option><option value="see">See</option><option value="break">Break</option><option value="stay">Stay</option></select></div>';
+      h+='<div><label for="addDur">Minutes there</label><input id="addDur" type="number" inputmode="numeric" min="5" max="600" step="5" value="30"></div></div>';
+      h+='<label for="addAfter">Comes after</label><select id="addAfter">'+d.stops.map(s=>'<option value="'+s.id+'"'+(s===last?' selected':'')+'>'+esc(s.t+' '+s.name)+'</option>').join('')+'</select>';
+      h+='<label for="addT">Planned arrival time</label><input id="addT" type="time" value="">';
+    }
+    h+='<p class="msg" id="addMsg">'+esc(ADD.msg||'')+'</p>';
+    h+='<div class="row"><button class="btn primary" type="button" data-act="addsave"'+(ADD.pick?'':' disabled')+'>Add to plan</button><button class="btn" type="button" data-act="addcancel">Cancel</button></div></div>';
+  }
+  el.innerHTML=h;
+  if(ADD.open){addDefaultTime();const q=document.getElementById('addQ');if(q&&ADD.focusQ){q.focus();const l=q.value.length;try{q.setSelectionRange(l,l);}catch(x){}ADD.focusQ=false;}}
+}
+function addResHtml(){
+  if(ADD.busy)return '<div class="msg">Searching...</div>';
+  if(!ADD.res.length)return '';
+  return ADD.res.map((r,i)=>'<button type="button" class="resbtn" data-act="addpick" data-i="'+i+'"><b>'+esc(r.name)+'</b><span>'+esc(r.sub||'')+'</span></button>').join('');
+}
+function addSearchNow(){
+  const q=(document.getElementById('addQ')||{}).value||'';ADD.q=q;const seq=++ADD.seq;
+  const c=parseCoords(q);
+  if(c){ADD.res=[{name:'Use these coordinates',sub:c.lat.toFixed(5)+', '+c.lng.toFixed(5),lat:c.lat,lng:c.lng}];ADD.busy=false;ADD.msg='';const r=document.getElementById('addRes');if(r)r.innerHTML=addResHtml();return;}
+  if(/^https?:\/\//i.test(q.trim())){ADD.res=[];ADD.busy=false;ADD.msg='Short Google links cannot be read. Open the place in Maps, tap Share, then paste the long link, or type the place name instead.';const m=document.getElementById('addMsg');if(m)m.textContent=ADD.msg;const r=document.getElementById('addRes');if(r)r.innerHTML='';return;}
+  if(q.trim().length<3){ADD.res=[];ADD.busy=false;ADD.msg='';const r=document.getElementById('addRes');if(r)r.innerHTML='';return;}
+  ADD.busy=true;ADD.msg='';const r0=document.getElementById('addRes');if(r0)r0.innerHTML=addResHtml();
+  const ref=STOPS[(document.getElementById('addAfter')||{}).value]||DAYS[selDay].stops[0];
+  const u='https://photon.komoot.io/api/?limit=7&lang=en&bbox=74.0,7.8,78.8,13.6&lat='+ref.ll[0]+'&lon='+ref.ll[1]+'&q='+encodeURIComponent(q.trim());
+  fetch(u).then(x=>x.json()).then(j=>{
+    if(seq!==ADD.seq)return;
+    ADD.res=(j.features||[]).map(f=>{const p=f.properties||{},g=f.geometry&&f.geometry.coordinates;if(!g)return null;
+      const name=p.name||p.street||p.city||'Place';
+      const sub=[p.name&&p.street?p.street:null,p.district||p.locality,p.city||p.town||p.village||p.county,p.state].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i&&v!==name).join(', ');
+      return {name,sub,lat:g[1],lng:g[0]};}).filter(Boolean);
+    ADD.busy=false;ADD.msg=ADD.res.length?'':'No match. Try the town name too, or paste coordinates.';
+    const r=document.getElementById('addRes');if(r)r.innerHTML=addResHtml();const m=document.getElementById('addMsg');if(m)m.textContent=ADD.msg;
+  }).catch(()=>{if(seq!==ADD.seq)return;ADD.busy=false;ADD.res=[];ADD.msg='Place search needs internet. With no signal, paste latitude, longitude (long-press the spot in Google Maps) instead.';const r=document.getElementById('addRes');if(r)r.innerHTML='';const m=document.getElementById('addMsg');if(m)m.textContent=ADD.msg;});
+}
+function planClick(a,t){
+  if(a==='addopen'){ADD.open=true;ADD.day=selDay;ADD.res=[];ADD.pick=null;ADD.msg='';ADD.q='';ADD.focusQ=true;renderAddBox();return true;}
+  if(a==='addcancel'){ADD.open=false;ADD.seq++;renderAddBox();return true;}
+  if(a==='addpick'){const r=ADD.res[+t.dataset.i];if(!r)return true;ADD.pick=r;ADD.res=[];ADD.msg='';renderAddBox();return true;}
+  if(a==='addsave'){
+    const p=ADD.pick;if(!p)return true;const d=DAYS[selDay];
+    const name=(document.getElementById('addName').value||p.name).trim().slice(0,60)||p.name,type=document.getElementById('addType').value;
+    const dur=Math.max(5,Math.min(600,+document.getElementById('addDur').value||30)),tm=document.getElementById('addT').value;
+    if(!/^\d\d:\d\d$/.test(tm)){ADD.msg='Choose the planned arrival time.';document.getElementById('addMsg').textContent=ADD.msg;return true;}
+    const id='d'+(selDay+1)+'x'+Date.now().toString(36)+Math.floor(Math.random()*36).toString(36);
+    ADD.open=false;ADD.seq++;
+    setPlan('~add~'+id,{v:{id,day:selDay,t:tm,type,name,place:p.sub||'Added by us',dur,lat:+p.lat.toFixed(6),lng:+p.lng.toFixed(6),q:p.lat.toFixed(6)+','+p.lng.toFixed(6),note:'Added by us on the trip.'}});
+    return true;}
+  if(a==='rmstop'){const id=t.dataset.id,s=STOPS[id];if(!s)return true;
+    if(DAYS[s.day].stops.length<=2){alert_('A day needs at least 2 stops.');return true;}
+    if(ADD.arm!==id){ADD.arm=id;clearTimeout(ADD.t);ADD.t=setTimeout(()=>{ADD.arm=null;renderAll();},4000);renderAll();return true;}
+    ADD.arm=null;clearTimeout(ADD.t);
+    if(s.added)setPlan('~add~'+id,{v:null});else setPlan('~del~'+id,{off:0});return true;}
+  if(a==='restore'){setPlan('~del~'+t.dataset.id,{off:1});return true;}
+  return false;
+}
+function alert_(m){const e=document.getElementById('addMsg')||document.getElementById('tlhead');if(e){const x=document.createElement('div');x.className='msg';x.textContent=m;document.getElementById('tlhead').appendChild(x);setTimeout(()=>x.remove(),4000);}}
+
 const COAST=[[8.09,77.54],[8.40,76.98],[8.49,76.92],[8.73,76.70],[8.88,76.58],[9.50,76.32],[9.96,76.24],[10.23,76.19],[10.78,75.90],[11.26,75.76],[11.87,75.35],[12.50,74.98],[12.87,74.84]];
 
 /* ===== Time helpers ===== */
@@ -504,7 +621,9 @@ function liveDay(){const x=Math.floor((nowMin()-dayStart(0))/1440);return x;}
 const LS='kerala-loop-v1';let dbc=null,dbOk=false,syncNote='Saving on this phone';
 function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j&&j.checks)state={checks:j.checks,pos:j.pos||null,trail:j.trail||[],drift:j.drift||{}};}catch(e){}}
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(state));}catch(e){}}
-function mergeChecks(remote){let ch=false;Object.keys(remote).forEach(id=>{if(!STOPS[id])return;const r=remote[id];const l=state.checks[id];if(!l||(r.u||0)>(l.u||0)){state.checks[id]=r;ch=true;}});return ch;}
+function mergeChecks(remote){let ch=false,pl=false;const one=id=>{const r=remote[id];if(!r)return;const l=state.checks[id];if(!l||(r.u||0)>(l.u||0)){state.checks[id]=r;ch=true;if(id[0]==='~')pl=true;}};
+  Object.keys(remote).filter(id=>id[0]==='~').forEach(one);if(pl)applyPlan();
+  Object.keys(remote).filter(id=>id[0]!=='~'&&STOPS[id]).forEach(one);return ch;}
 function pushRemote(id,obj){if(!dbc)return;try{Promise.resolve(dbc.doc('checkins/'+id).set(obj)).then(()=>setSync('Shared and saved')).catch(()=>setSync('Saved on this phone, sync waiting'));}catch(e){}}
 function pushPos(){if(!dbc||!state.pos)return;try{Promise.resolve(dbc.doc('meta/pos').set(state.pos)).catch(()=>{});}catch(e){}}
 function setSync(t){syncNote=t;const e=document.getElementById('sync');if(e)e.textContent=mode==='preview'?'Preview only, nothing is saved':t;}
@@ -999,8 +1118,9 @@ function renderList(){
       if(I.phase!=='before'&&od>15&&!s.opt&&s.min<=n)act+='<div class="late-note s-'+cls(od)+'">'+esc(fmtDur(od))+' past plan, not logged yet</div>';
       else if(s.min>n&&s.min-n<=60&&I.phase!=='before')act+='<div class="late-note msg">Due in '+esc(fmtDur(s.min-n))+'</div>';
     }
-    return '<li class="row '+rc+(s.opt?' opt':'')+(selStop===s.id?' sel':'')+'" id="row-'+s.id+'" data-stop="'+s.id+'"><div class="exp"><div class="t num">'+s.t+'</div><div><div class="nm"><span class="pill tp">'+TYPE[s.type]+'</span>'+esc(s.name)+'</div><div class="pl">'+esc(s.place)+'</div>'+(s.note?'<div class="nt">'+esc(s.note)+'</div>':'')+'<div class="du">'+(s.dur?esc(fmtDur(s.dur))+' planned stop':'Passing point')+'</div><div class="lk"><a target="_blank" rel="noopener" href="'+esc(mapsSearch(s.q))+'">Open in Maps</a><a target="_blank" rel="noopener" href="'+esc(mapsNav(s.q))+'">Navigate</a></div></div></div><div class="act"><div class="lbl">Actual</div>'+act+'</div></li>';
+    return '<li class="row '+rc+(s.opt?' opt':'')+(selStop===s.id?' sel':'')+'" id="row-'+s.id+'" data-stop="'+s.id+'"><div class="exp"><div class="t num">'+s.t+'</div><div><div class="nm"><span class="pill tp">'+TYPE[s.type]+'</span>'+esc(s.name)+'</div><div class="pl">'+esc(s.place)+'</div>'+(s.note?'<div class="nt">'+esc(s.note)+'</div>':'')+'<div class="du">'+(s.dur?esc(fmtDur(s.dur))+' planned stop':'Passing point')+'</div><div class="lk"><a target="_blank" rel="noopener" href="'+esc(mapsSearch(s.q))+'">Open in Maps</a><a target="_blank" rel="noopener" href="'+esc(mapsNav(s.q))+'">Navigate</a></div>'+(canEdit?'<div class="rmrow"><button class="link rm" type="button" data-act="rmstop" data-id="'+s.id+'">'+(ADD.arm===s.id?'Tap again to remove this stop':(s.added?'Remove (added by us)':'Remove from plan'))+'</button></div>':'')+'</div></div><div class="act"><div class="lbl">Actual</div>'+act+'</div></li>';
   }).join('');
+  if(!ADD.open)renderAddBox();
 }
 
 /* ===== Charts ===== */
@@ -1091,6 +1211,7 @@ function renderAll(){renderYday();renderReview();renderSync();renderGps();render
 /* ===== Events ===== */
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;
+  if(planClick(a,t))return;
   if(a==='tab'){selDay=+t.dataset.day;selStop=null;try{history.replaceState(null,'','#day-'+(selDay+1));}catch(x){}renderAll();}
   else if(a==='mode'){mode=t.dataset.mode;const L=liveDay();selDay=(L>=0&&L<=8)?L:(mode==='preview'?1:selDay);selStop=null;renderAll();}
   else if(a==='syncsave'){const u=document.getElementById('syncUrl').value.trim(),k=document.getElementById('syncKey').value.trim();
@@ -1122,9 +1243,10 @@ document.addEventListener('click',e=>{
     try{const j=JSON.parse(document.getElementById('importBox').value);if(!j||!j.checks)throw 0;const c=mergeChecks(j.checks);if(j.pos&&(!state.pos||(j.pos.u||0)>(state.pos.u||0)))state.pos=j.pos;saveLocal();Object.keys(state.checks).forEach(id=>pushRemote(id,Object.assign({id},state.checks[id])));msg.textContent=c?'Restored.':'Nothing newer in that backup.';renderAll();}
     catch(x){msg.textContent='That text is not a valid backup.';}
   }
-  else if(a==='reset1'){const b=document.getElementById('reset1');if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Tap again to clear all';document.getElementById('resetMsg').textContent='This removes every logged time on this phone.';}else{const now=Date.now();Object.keys(state.checks).forEach(id=>{state.checks[id]={id,s:'cleared',a:null,n:'',u:now};pushRemote(id,state.checks[id]);});state.pos=null;state.trail=[];state.drift={};GPS.dwell={};saveLocal();b.dataset.arm='0';b.textContent='Clear all check-ins';document.getElementById('resetMsg').textContent='Cleared.';renderAll();}}
+  else if(a==='reset1'){const b=document.getElementById('reset1');if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Tap again to clear all';document.getElementById('resetMsg').textContent='This removes every logged time on this phone.';}else{const now=Date.now();Object.keys(state.checks).filter(id=>id[0]!=='~').forEach(id=>{state.checks[id]={id,s:'cleared',a:null,n:'',u:now};pushRemote(id,state.checks[id]);});state.pos=null;state.trail=[];state.drift={};GPS.dwell={};saveLocal();b.dataset.arm='0';b.textContent='Clear all check-ins';document.getElementById('resetMsg').textContent='Cleared.';renderAll();}}
 });
-document.addEventListener('change',e=>{
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='addQ'){clearTimeout(ADD.t2);ADD.q=e.target.value;ADD.t2=setTimeout(addSearchNow,400);}});
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='addAfter'){addDefaultTime();return;}
   const t=e.target;if(!t.dataset||!t.dataset.id)return;
   if(t.classList.contains('actual')&&t.value){const s=STOPS[t.dataset.id];setCheck(s.id,{s:'done',a:isoOf(s.day===undefined?0:DAYS[s.day].t0+hhmm(t.value))});}
   else if(t.classList.contains('note')){setCheck(t.dataset.id,{n:t.value.slice(0,200)});}
@@ -1132,7 +1254,7 @@ document.addEventListener('change',e=>{
 window.addEventListener('hashchange',()=>{const m=/^#day-(\d)$/.exec(location.hash);if(m&&+m[1]>=1&&+m[1]<=9){selDay=+m[1]-1;renderAll();}});
 
 /* ===== Boot ===== */
-loadLocal();syncLoad();
+loadLocal();applyPlan();syncLoad();
 (function(){const L=liveDay();selDay=(L>=0&&L<=8)?L:0;const m=/^#day-(\d)$/.exec(location.hash);if(m&&+m[1]>=1&&+m[1]<=9)selDay=+m[1]-1;})();
 renderAll();
 initDb();
