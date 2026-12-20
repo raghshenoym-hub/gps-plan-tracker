@@ -115,7 +115,9 @@ button,input,textarea{font:inherit;color:inherit}
 .meta{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:14px;color:var(--mut)}
 .meta b{color:var(--ink)}
 </style>
+  <div id="yday"></div>
   <section class="card banner" id="banner" aria-live="polite"></section>
+  <section class="card review" id="review" style="display:none"></section>
 
 <style>
 .main{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:16px}
@@ -155,6 +157,11 @@ svg.map{display:block;width:100%;height:auto;border-radius:8px;background:var(--
 .where b{display:block}
 .maplinks{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .posrow{display:flex;gap:6px;margin-top:10px}
+.yday{padding:12px 16px;margin-top:12px;border-left:8px solid var(--accent);font-size:15px}
+.review{padding:14px 16px;margin-top:16px}
+.review h3{font-size:20px}
+.review .cap{margin:6px 0 0}
+@media (max-width:560px){.review .rvs{display:none}}
 .gps{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .gpshead{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .map .trail{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-opacity:.75;stroke-linecap:round;stroke-linejoin:round}
@@ -552,7 +559,7 @@ function gpsFresh(){return !!(GPS.fix&&Date.now()-GPS.fix.t<600000&&GPS.fix.acc<
 /* While we sit at a stop, lateness is carried from when we arrived, then grows only if we overstay the planned time. */
 function stopPlanned(s,n){
   const c=state.checks[s.id],dw=GPS.dwell[s.id];
-  const arr=(c&&c.s==='done'&&c.a)?minOfIso(c.a):((dw&&dw.m)||n);
+  const arr=(c&&c.s==='done'&&c.a&&minOfIso(c.a)<=n)?minOfIso(c.a):((dw&&dw.m)||n);
   if(arr<=s.min)return Math.max(s.min,Math.min(n,s.end));
   return s.min+Math.min(Math.max(0,n-arr),s.dur);
 }
@@ -560,7 +567,7 @@ function stopPlanned(s,n){
 function gpsDrift(di,fix,n){
   if(di<0||di>8)return null;
   const st=DAYS[di].stops;if(n<st[0].min-60||n>st[st.length-1].end+90)return null;
-  let lastIdx=-1;st.forEach((s,k)=>{const c=state.checks[s.id];if(c&&c.s==='done')lastIdx=k;});
+  let lastIdx=-1;st.forEach((s,k)=>{const c=state.checks[s.id];if(c&&c.s==='done'&&c.a&&minOfIso(c.a)<=n)lastIdx=k;});
   const P=[fix.lat,fix.lng],K=111.32,kx=Math.cos(P[0]*Math.PI/180);let best=null;
   for(let i=Math.max(0,lastIdx);i<st.length-1;i++){   /* every remaining leg, so skipped check-ins do not matter */
     const a=st[i].ll,b=st[i+1].ll,bx=(b[1]-a[1])*kx*K,by=(b[0]-a[0])*K,px=(P[1]-a[1])*kx*K,py=(P[0]-a[0])*K,L2=bx*bx+by*by;
@@ -579,9 +586,13 @@ function gpsDrift(di,fix,n){
 }
 
 /* Automatic check-ins: arrival is logged from GPS, nobody taps anything. */
+/* When parked where two planned stops overlap, only the nearest one is credited. */
+function dwellCand(P,n,st,ld){if(ld&&hav(P,ld)*1000<=150)return null;   /* still parked where the last stop was credited */
+  let best=null,br=1e9;st.forEach(s=>{if(isDep(s)||isPass(s)||s.dur===0)return;const c=state.checks[s.id];if(c&&(c.s==='done'||c.s==='skip'||c.s==='cleared'))return;if(n<s.min-45)return;const r=hav(P,s.ll)*1000/radOf(s);if(r<=1&&r<br){br=r;best=s.id;}});return best;}
 function logAuto(s,m){const c=state.checks[s.id]||{};setCheck(s.id,{s:'done',a:isoOf(m),n:c.n||'',g:1});}
 function autoCheck(f,n){
   const L=liveDay();if(L<0||L>8)return;const P=[f.lat,f.lng],now=Date.now();
+  if(GPS.ld&&hav(P,GPS.ld)*1000>150)GPS.ld=null;
   DAYS[L].stops.forEach(s=>{
     const c=state.checks[s.id];if(c&&(c.s==='done'||c.s==='skip'))return;
     if(c&&c.s==='cleared'&&now-(c.u||0)<6*3600e3)return;   /* you pressed Undo: leave it alone for 6 h */
@@ -593,10 +604,11 @@ function autoCheck(f,n){
       return;}
     if(dist>r){dd.ft=null;dd.q=null;return;}
     if(isPass(s)||s.dur===0){logAuto(s,n);return;}         /* waypoint or zero-length stop: logged when passed */
+    if(dwellCand(P,n,DAYS[L].stops,GPS.ld)!==s.id){dd.ft=null;dd.q=null;return;}
     const slow=f.spd==null||f.spd<8;                       /* real stop: parked for 2.5 min inside the radius */
     if(!slow){dd.ft=null;dd.q=null;return;}
     if(!dd.ft||(dd.q&&hav(dd.q,P)*1000>200)){dd.ft=now;dd.q=P;dd.m=n;}
-    if(now-dd.ft>=150000)logAuto(s,Math.max(dd.m,s.min-45));
+    if(now-dd.ft>=150000){logAuto(s,Math.max(dd.m,s.min-45));GPS.ld=P;}
   });
 }
 function onFix(p){
@@ -653,7 +665,7 @@ function renderGps(){
   h+='<button class="btn '+(GPS.on?'':'primary')+'" type="button" data-act="'+(GPS.on?'gpsoff':'gpson')+'"'+(inClaude?' disabled':'')+'>'+(GPS.on?'Stop live tracking':'Start live tracking')+'</button>';
   el.innerHTML=h;
 }
-function renderLive(){renderHead();renderBanner();renderMap();if(!listFocused())renderList();renderTabs();chartLive();renderGps();}
+function renderLive(){renderYday();renderHead();renderBanner();renderMap();if(!listFocused())renderList();renderTabs();chartLive();renderGps();}
 
 /* Live drift chart: minutes late or early across the day, from GPS samples and check-ins. */
 function driftSeries(di){
@@ -715,8 +727,97 @@ function renderSync(){
   h+='<p class="msg" style="margin:6px 0 0">All phones that connect to the same link read and write one file in your Google Drive, so you see the same timeline everywhere.</p>';
   h+='<label for="syncUrl">Web app link from your Apps Script</label><input id="syncUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec" value="'+esc(SYNC.url)+'">';
   h+='<label for="syncKey">Secret key (the same text as KEY in the script)</label><input id="syncKey" type="text" autocomplete="off" value="'+esc(SYNC.key)+'">';
-  h+='<div class="row"><button class="btn small primary" type="button" data-act="syncsave">Save and connect</button>'+(on?'<button class="btn small" type="button" data-act="synccopy">Copy setup link for other phones</button><button class="btn small" type="button" data-act="syncoff">Disconnect</button>':'')+'</div><p class="msg" id="syncMsg" style="margin:6px 0 0">'+esc(SYNC.msg)+'</p>';
+  h+='<div class="row"><button class="btn small primary" type="button" data-act="syncsave">Save and connect</button>'+(on?'<button class="btn small" type="button" data-act="pulllog">Review from GPS log</button><button class="btn small" type="button" data-act="synccopy">Copy setup link for other phones</button><button class="btn small" type="button" data-act="syncoff">Disconnect</button>':'')+'</div><p class="msg" id="syncMsg" style="margin:6px 0 0">'+esc(SYNC.msg)+'</p>'+(LOGB.msg?'<p class="msg" style="margin:6px 0 0">'+esc(LOGB.msg)+'</p>':'');
   el.innerHTML=h;
+}
+
+/* ===== Background GPS log (from the GPSLogger app via your Drive script) and the next-day review ===== */
+const LOGB={busy:false,msg:'',n:0,ok:null};
+async function pullLog(){
+  if(!syncOn()||LOGB.busy)return;LOGB.busy=true;
+  try{
+    const from=(dayStart(0)-330)*60-86400;
+    const r=await fetch(SYNC.url+'?k='+encodeURIComponent(SYNC.key)+'&a=log&from='+from);
+    const d=await r.json();if(d.error)throw new Error(d.error);
+    const pts=d.pts||[];LOGB.n=pts.length;LOGB.ok=true;
+    if(!pts.length)LOGB.msg='No background GPS points in your Drive yet. Check that GPSLogger is running.';
+    else{const c=replayLog(pts);LOGB.msg='Read '+pts.length+' GPS points'+(c?', filled in '+c+' stop'+(c>1?'s':''):', nothing new to fill in')+'.';}
+  }catch(e){LOGB.ok=false;LOGB.msg=(e&&e.message==='key')?'Google Drive refused the key.':'Could not read the GPS log. Will retry.';}
+  LOGB.busy=false;renderAll();
+}
+function replayLog(pts){
+  pts=pts.filter(p=>p[3]==null||p[3]<=200).sort((a,b)=>a[0]-b[0]);
+  const days={};
+  pts.forEach(p=>{const m=Math.floor(p[0]/60)+330,di=Math.floor((m-dayStart(0))/1440);if(di>=0&&di<=8)(days[di]=days[di]||[]).push([m,p[1],p[2],p[4],p[0]]);});
+  let ch=0;Object.keys(days).forEach(k=>{ch+=replayDay(+k,days[k]);});
+  if(Object.keys(days).length){saveLocal();if(ch)syncSoon();}
+  return ch;
+}
+function replayDay(di,P){
+  const st=DAYS[di].stops;let ch=0;const rd={};
+  const dr=new Map((state.drift[di]||[]).map(x=>[x[0],x[1]]));let lastS=-99,prev=null,ld=null;
+  P.forEach(q=>{
+    const m=q[0],la=q[1],ln=q[2];let spd=q[3]!=null?q[3]*3.6:null;
+    if(spd==null&&prev){const dt=(m-prev.m)*60;if(dt>0)spd=hav([prev.la,prev.ln],[la,ln])*1000/dt*3.6;}
+    prev={m,la,ln};
+    if(ld&&hav(ld,[la,ln])*1000>150)ld=null;
+    st.forEach(s=>{
+      const c=state.checks[s.id];if(c&&(c.s==='done'||c.s==='skip'||c.s==='cleared'))return;
+      if(m<s.min-45)return;
+      const dist=hav([la,ln],s.ll)*1000,r=radOf(s),d=rd[s.id]||(rd[s.id]={});let arr=null;
+      if(isDep(s)){if(!d.p)d.p=[la,ln];if(m>=s.min-10&&(hav([la,ln],d.p)*1000>1200||dist>1200)&&(spd==null||spd>10))arr=Math.max(m,s.min-10);}
+      else if(dist<=r){
+        if(isPass(s)||s.dur===0)arr=m;
+        else if((spd==null||spd<8)&&dwellCand([la,ln],m,st,ld)===s.id){
+          if(d.f==null||(d.q&&hav(d.q,[la,ln])*1000>200)){d.f=m;d.q=[la,ln];}
+          (GPS.dwell[s.id]||(GPS.dwell[s.id]={})).m=d.f;
+          if(m-d.f>=2)arr=Math.max(d.f,s.min-45);
+        }else d.f=null;
+      }else d.f=null;
+      if(arr!=null){state.checks[s.id]={id:s.id,s:'done',a:isoOf(arr),n:'',g:1,u:q[4]*1000};ch++;if(!isDep(s)&&!isPass(s)&&s.dur>0)ld=[la,ln];}
+    });
+    if(m-lastS>=2){const g=gpsDrift(di,{lat:la,lng:ln,hist:1},m);if(g&&!g.off){dr.set(m,Math.round(g.delta));lastS=m;}}
+  });
+  state.drift[di]=[...dr.entries()].sort((a,b)=>a[0]-b[0]);
+  const t0=DAYS[di].t0;state.trail=state.trail.filter(p=>!(p[2]>=t0&&p[2]<t0+1440));
+  let lt=null;P.forEach(q=>{if(!lt||hav([lt[0],lt[1]],[q[1],q[2]])>0.25||q[0]-lt[2]>=5){lt=[+q[1].toFixed(5),+q[2].toFixed(5),q[0]];state.trail.push(lt);}});
+  state.trail.sort((a,b)=>a[2]-b[2]);if(state.trail.length>3500)state.trail=state.trail.slice(-3500);
+  return ch;
+}
+
+/* Day review: which stops were on track, which were off, and where the time went. */
+function daySummary(di){
+  const rows=rowsOf(di),lg=rows.filter(r=>r.st==='done'),on=lg.filter(r=>r.dl<=15),off=lg.filter(r=>r.dl>15);
+  const miss=rows.filter(r=>r.st==='open'&&!r.s.opt),legs=[];
+  for(let k=1;k<lg.length;k++){const g=lg[k].dl-lg[k-1].dl;if(g>=15)legs.push({from:lg[k-1].s,to:lg[k].s,gain:g});}
+  legs.sort((a,b)=>b.gain-a.gain);
+  return {rows,lg,on,off,miss,legs};
+}
+function renderReview(){
+  const el=document.getElementById('review');if(!el)return;
+  const di=selDay,L=liveDay(),S=daySummary(di);
+  if(mode==='preview'||(!S.lg.length&&!(L>di))){el.style.display='none';el.innerHTML='';return;}
+  el.style.display='';
+  const d=DAYS[di];let h='<h3>Day '+(di+1)+' review: '+esc(d.title)+'</h3>';
+  if(!S.lg.length){h+='<p class="cap">No stops were detected for this day. If GPSLogger was running, tap Review from GPS log under Trip data. Otherwise set times by hand.</p>';el.innerHTML=h;return;}
+  h+='<p class="cap"><b>'+S.on.length+' of '+S.lg.length+' logged stops on track</b> (within 15 minutes of the plan or ahead)'+(S.off.length?', <b>'+S.off.length+' off track</b>':'')+(S.miss.length?'. Not detected: '+S.miss.length+' planned stop'+(S.miss.length>1?'s':''):'')+'.</p>';
+  if(S.legs.length)h+='<p class="cap">Where time was lost: '+S.legs.slice(0,3).map(g=>'<b>'+esc(fmtDur(g.gain))+'</b> between '+esc(shortName(g.from.name))+' and '+esc(shortName(g.to.name))).join('; ')+'.</p>';
+  h+='<div class="tripwrap"><table class="trip"><thead><tr><th>Stop</th><th>Plan</th><th>Actual</th><th>Diff</th><th class="rvs">Status</th></tr></thead><tbody>';
+  S.rows.forEach(r=>{
+    if(r.st==='done'){const c=cls(r.dl);h+='<tr><td class="wrapc">'+esc(shortName(r.s.name))+'</td><td class="num">'+hm(r.s.min)+'</td><td class="num">'+hm(r.am)+'</td><td class="num s-'+c+'">'+esc(fmtDelta(r.dl))+'</td><td class="rvs"><span class="chip s-'+c+'">'+(r.dl>15?'Off track':CLSLABEL[c])+'</span></td></tr>';}
+    else if(!r.s.opt||L>di)h+='<tr><td class="wrapc">'+esc(shortName(r.s.name))+'</td><td class="num">'+hm(r.s.min)+'</td><td class="num">--</td><td class="num"></td><td class="rvs"><span class="chip s-idle">'+(r.st==='skip'?'Skipped':'Not detected')+'</span></td></tr>';
+  });
+  h+='</tbody></table></div>';el.innerHTML=h;
+}
+function renderYday(){
+  const el=document.getElementById('yday');if(!el)return;
+  const L=liveDay();
+  if(mode!=='live'||L<1||L>9){el.innerHTML='';return;}
+  const di=L-1,S=daySummary(di);
+  let h;
+  if(!S.lg.length){if(!(SYNC.url&&LOGB.ok!==null)){el.innerHTML='';return;}h='<b>Yesterday, Day '+(di+1)+':</b> no stops detected. If you meant to record it, check that GPSLogger was running.';}
+  else h='<b>Yesterday, Day '+(di+1)+':</b> on track at '+S.on.length+' of '+S.lg.length+' stops'+(S.off.length?', off track at '+S.off.slice(0,3).map(r=>esc(shortName(r.s.name))+' ('+esc(fmtDelta(r.dl))+')').join(', ')+(S.off.length>3?' and '+(S.off.length-3)+' more':''):'')+'.'+(S.legs.length?' Biggest loss: '+esc(fmtDur(S.legs[0].gain))+' between '+esc(shortName(S.legs[0].from.name))+' and '+esc(shortName(S.legs[0].to.name))+'.':'');
+  el.innerHTML='<div class="card yday">'+h+' <button class="link" type="button" data-act="openday" data-day="'+di+'">Open review</button></div>';
 }
 
 /* ===== Header and tabs ===== */
@@ -966,7 +1067,7 @@ function renderData(){
   box.value=JSON.stringify({v:1,checks:state.checks,pos:state.pos});
 }
 
-function renderAll(){renderSync();renderGps();renderHead();renderTabs();renderBanner();renderMap();if(!listFocused())renderList();renderCharts();renderData();}
+function renderAll(){renderYday();renderReview();renderSync();renderGps();renderHead();renderTabs();renderBanner();renderMap();if(!listFocused())renderList();renderCharts();renderData();}
 
 /* ===== Events ===== */
 document.addEventListener('click',e=>{
@@ -979,6 +1080,8 @@ document.addEventListener('click',e=>{
     SYNC.url=u;SYNC.key=k;SYNC.ok=null;SYNC.msg='Connecting...';syncStore();renderSync();syncNow();}
   else if(a==='synccopy'){const l=location.origin+location.pathname+'#sync='+btoa(JSON.stringify({u:SYNC.url,k:SYNC.key}));const m=document.getElementById('syncMsg');try{navigator.clipboard.writeText(l).then(()=>{m.textContent='Link copied. Open it once on the other phone. Keep it private, it holds your key.';}).catch(()=>{m.textContent='Copy failed. Type the link and key into the other phone by hand.';});}catch(x){m.textContent='Copy failed. Type the link and key into the other phone by hand.';}}
   else if(a==='syncoff'){SYNC.url='';SYNC.key='';SYNC.ok=null;SYNC.msg='Disconnected. Data stays on this phone.';syncStore();renderSync();}
+  else if(a==='pulllog'){LOGB.msg='Reading the GPS log...';renderSync();pullLog();}
+  else if(a==='openday'){selDay=+t.dataset.day;selStop=null;renderAll();const r=document.getElementById('review');if(r&&r.scrollIntoView)r.scrollIntoView({block:'start',behavior:'smooth'});}
   else if(a==='gpson'){startGps();}
   else if(a==='gpsoff'){stopGps();}
   else if(a==='mapmode'){mapMode=t.dataset.m;renderMap();}
@@ -1013,7 +1116,7 @@ loadLocal();syncLoad();
 (function(){const L=liveDay();selDay=(L>=0&&L<=8)?L:0;const m=/^#day-(\d)$/.exec(location.hash);if(m&&+m[1]>=1&&+m[1]<=9)selDay=+m[1]-1;})();
 renderAll();
 initDb();
-syncNow();window.addEventListener('online',syncNow);setInterval(syncNow,45000);
+syncNow();setTimeout(pullLog,2500);window.addEventListener('online',()=>{syncNow();pullLog();});setInterval(syncNow,45000);setInterval(pullLog,300000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&GPS.on)wake();});
 try{if(localStorage.getItem('kerala-gps-on')==='1'&&!(window.claude&&window.claude.use))startGps();}catch(e){}
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!(window.claude&&window.claude.use))navigator.serviceWorker.register('sw.js').catch(()=>{});
