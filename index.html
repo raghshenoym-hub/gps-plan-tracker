@@ -354,8 +354,8 @@ const DAYS=[
  stops:[
  S('03:00','go','Depart Bengaluru','Home',0,12.9716,77.5946,'Bengaluru, Karnataka','Check FASTag and tyre pressure the night before. Swap drivers every 2 to 3 hours. Take the Electronic City elevated expressway to NH 44 for Hosur.'),
  S('04:30','break','Fuel and tea: Krishnagiri','NH 44, Krishnagiri',15,12.5266,78.2130,'Krishnagiri, Tamil Nadu','Fill the tank to full here, first driver swap. Next big towns with pumps are Salem and Perundurai.'),
- S('06:30','eat','Breakfast near Salem: Saravana Bhavan or A2B','Salem bypass, NH 44',45,11.6643,78.1460,'A2B Adyar Ananda Bhavan Salem','Idli, vada, pongal, filter coffee. Any A2B or Saravana Bhavan on the highway works. Pin is approximate, so pick one with parking on your side of the divided highway.'),
- S('08:35','go','Perundurai, stay on NH 544 towards Avinashi','Bhavani, Perundurai',0,11.2750,77.5800,'Perundurai, Tamil Nadu','Passing point. Optional: leave NH 544 here for Kangeyam and Dharapuram to Udumalpet. It skips the Tiruppur traffic but is a plain two-lane road.'),
+ S('06:15','eat','Breakfast at Dharmapuri: Saravana Bhavan or A2B','Dharmapuri, NH 44',45,12.1211,78.1582,'A2B Adyar Ananda Bhavan Dharmapuri','Idli, vada, pongal, filter coffee. Any A2B or Saravana Bhavan on the highway works. Pin is approximate, so pick one with parking on your side of the divided highway. After Dharmapuri, follow Google Maps: it may send you via Thoppur and Mettur, which skips Salem city.'),
+ S('08:30','go','Bhavani, continue towards Avinashi','Bhavani',0,11.4450,77.6830,'Bhavani, Tamil Nadu','Passing point. Both the Salem road and the Mettur road meet here. Optional after Perundurai: Kangeyam and Dharapuram to Udumalpet, which skips Tiruppur traffic but is a plain two-lane road.'),
  S('09:30','break','Tea, snack and driver swap: Mani Inn Highway Restaurant','Perumanallur, NH 544',30,11.1500,77.3000,'Mani Inn Highway Restaurant Perumanallur','Family friendly highway restaurant with veg and non-veg. Pin is approximate. Last good facilities before the hills.'),
  S('10:20','go','Avinashi: turn left onto SH 166 towards Palladam and Udumalpet','Avinashi',0,11.1930,77.2680,'Avinashi, Tamil Nadu','Passing point. Leave the Coimbatore highway here. About 80 km of two-lane town road to Udumalpet.'),
  S('12:00','eat','Lunch and last fuel: Udumalpet','Udumalpet town',60,10.5860,77.2480,'Udumalpet, Tamil Nadu','Fill the tank completely here. I could not confirm any pump on the forest road to Munnar. Pick a busy meals hotel near the bus stand for a banana-leaf lunch.'),
@@ -496,13 +496,13 @@ const D9B=[
 ];
 D9B.forEach((s,k)=>{s.id='d9bs'+(k+1);s.day=8;s.k=k;s.min=dayStart(8)+hhmm(s.t);s.end=s.min+s.dur;});
 const ROUTEINFO={0:{def:'A',routes:{
- A:{title:'Route A: Salem, Perundurai, Udumalpet, Chinnar, Marayoor',tag:'Shortest, our default',km:'About 480 km',time:'About 10 h driving, 12 h with stops',stops:BASE0[0],
+ A:{title:'Route A: Dharmapuri, Mettur or Salem, Bhavani, Udumalpet, Marayoor',tag:'Shortest, our default',km:'About 480 km',time:'About 10 h driving, 12 h with stops',stops:BASE0[0],
   pdf:'About 480 km, 10 h driving',
   diff:'Shortest valid route for a 03:00 start: about 480 km, four and six lane to Avinashi, then a two-lane road and 90 km of hill forest to Munnar. You cross the forest section in daylight. Your PDF said 475 km and 12:30 arrival; with stops and the hill road plan on about 16:00.',
   warn:['Cross Chinnar by 16:30 at the latest. If you reach Udumalpet after 15:30, call me and switch to a night in Udumalpet or Pollachi.','The forest stretch has elephants and bison. Do not stop or feed animals.','Fill the tank fully at Udumalpet. I found no confirmed pump on the forest road.'],
   pros:['Shortest distance, mostly highway.','Scenic hill and forest drive, good chance of wildlife.','No narrow ghat hairpins like Bodimettu.'],
   cons:['The last 90 km is forest and hill road, daylight only.','Two-lane town road between Avinashi and Udumalpet is slow.','Sources disagree on a night closure at Chinnar. Our timing avoids it.'],
-  tips:['Fuel: Krishnagiri 04:30, top up at Salem if under half, last full fill Udumalpet.','Food: breakfast near Salem, tea and snacks at Mani Inn Perumanallur, lunch in Udumalpet.','Toll: about Rs 600 to 750 one way on FASTag, Attibele about Rs 130.','Variant: from Perundurai go via Kangeyam and Dharapuram to skip Tiruppur traffic.']},
+  tips:['Fuel: Krishnagiri 04:30 (it is on NH 44 before Dharmapuri), top up at Dharmapuri or Bhavani if under half, last full fill Udumalpet.','Food: breakfast at Dharmapuri, tea and snacks at Mani Inn Perumanallur, lunch in Udumalpet.','Toll: about Rs 600 to 750 one way on FASTag, Attibele about Rs 130.','Variant: from Perundurai go via Kangeyam and Dharapuram to skip Tiruppur traffic.']},
  B:{title:'Route B: Salem, Dindigul, Theni, Bodimettu',tag:'Longer, our earlier plan',km:'About 510 to 550 km',time:'About 11 h driving, 13 h with stops',stops:D1B,
   pdf:'About 510 to 550 km, 11 h driving',
   diff:'Longer by about 30 to 70 km but mostly four-lane highway to Theni. The last 50 km up the Bodimettu ghat is narrow and winding. Best if you also want Thekkady or Kumily later.',
@@ -783,7 +783,7 @@ function parsePos(txt){
 /* ===== Live GPS ===== */
 const GPS={on:false,id:null,fix:null,err:'',wl:null,lastSave:0,lastRender:0,dwell:{}};
 /* Search radius in metres for stops whose map pin is only approximate (highway breaks, town centres). */
-const RAD={d1as2:1500,d1as3:9000,d1as4:4000,d1as5:6000,d1as6:3000,d1as7:3000,d1as8:6000,d1as9:3000,d1as10:1500,d1as11:1500,d1as12:1500,d1s2:3000,d1s3:20000,d1s4:5000,d1s5:5000,d1s6:8000,d1s7:1500,d1s10:1500,d2s2:1500,d2s6:6000,d3s3:4000,d4s3:5000,d6s3:5000,d7s3:15000,d7s4:10000,d9s3:2500,d9s4:4000,d9s5:5000,d9s6:4000,d9s7:10000,d9s8:15000};
+const RAD={d1as2:1500,d1as3:6000,d1as4:5000,d1as5:6000,d1as6:3000,d1as7:3000,d1as8:6000,d1as9:3000,d1as10:1500,d1as11:1500,d1as12:1500,d1s2:3000,d1s3:20000,d1s4:5000,d1s5:5000,d1s6:8000,d1s7:1500,d1s10:1500,d2s2:1500,d2s6:6000,d3s3:4000,d4s3:5000,d6s3:5000,d7s3:15000,d7s4:10000,d9s3:2500,d9s4:4000,d9s5:5000,d9s6:4000,d9s7:10000,d9s8:15000};
 const isDep=s=>/^(Depart|Check out and depart)/.test(s.name);
 const isPass=s=>s.type==='go'&&!isDep(s);
 const radOf=s=>RAD[s.id]||(isDep(s)?400:(isPass(s)?3000:(s.dur===0?1500:900)));
