@@ -539,7 +539,7 @@ function whereWeAre(){
   let best=null;const ck=checks();
   DAYS.forEach(d=>d.stops.forEach(s=>{const c=ck[s.id];if(c&&c.s==='done'&&c.a){const m=minOfIso(c.a);if(!best||m>best.m)best={m,ll:s.ll,label:'Checked in at '+s.name,src:'checkin',stop:s};}}));
   const p=mode==='live'?state.pos:null;
-  if(p&&p.t){const m=minOfIso(p.t);if(!best||m>=best.m)best={m,ll:[p.lat,p.lng],label:p.g?'Live GPS':'Position you shared',src:'pos',pos:p};}
+  if(p&&p.t){const m=minOfIso(p.t);if(!best||m>=best.m)best={m,ll:[p.lat,p.lng],label:p.g?('Live GPS'+(p.by?' from '+p.by:'')):'Position you shared',src:'pos',pos:p};}
   return best;
 }
 function parsePos(txt){
@@ -611,12 +611,12 @@ function autoCheck(f,n){
     if(now-dd.ft>=150000){logAuto(s,Math.max(dd.m,s.min-45));GPS.ld=P;}
   });
 }
-function onFix(p){
+function onFix(p){if(!tripStarted())return;
   const c=p.coords,t=Date.now();GPS.err='';
   GPS.fix={lat:c.latitude,lng:c.longitude,acc:c.accuracy,spd:(c.speed!=null&&!isNaN(c.speed))?c.speed*3.6:null,t};
   if(c.accuracy>200){renderGps();return;}
   const m=Math.floor(t/60000)+330,la=+c.latitude.toFixed(5),ln=+c.longitude.toFixed(5);
-  state.pos={lat:la,lng:ln,t:isoOf(m),u:t,g:1};
+  state.pos={lat:la,lng:ln,t:isoOf(m),u:t,g:1,by:gpsName()};
   const lt=state.trail[state.trail.length-1];
   if(!lt||hav([lt[0],lt[1]],[la,ln])>0.25||m-lt[2]>=5){state.trail.push([la,ln,m]);if(state.trail.length>900)state.trail.shift();}
   if(mode==='live'){
@@ -634,8 +634,12 @@ function onGpsErr(e){
   renderGps();
 }
 async function wake(){try{if('wakeLock' in navigator&&!GPS.wl){GPS.wl=await navigator.wakeLock.request('screen');GPS.wl.addEventListener('release',()=>{GPS.wl=null;});}}catch(e){}}
+const TRIP_START_MS=Date.UTC(2026,11,22,18,30,0);/* 23 Dec 2026 00:00 IST */
+function tripStarted(){return Date.now()>=TRIP_START_MS;}
 function startGps(){
   if(GPS.id!=null)return;
+  if(gpsRole()!=='recorder')return;
+  if(!tripStarted()){GPS.err='The trip has not started yet. Live tracking opens on 23 Dec at 12:00 midnight. Come back then and tap Start.';try{localStorage.removeItem('kerala-gps-on');}catch(e){}renderGps();return;}
   if(mode==='preview'){GPS.err='Switch to Live trip first.';renderGps();return;}
   if(!navigator.geolocation){GPS.err='unsupported';renderGps();return;}
   GPS.err='';GPS.on=true;
@@ -649,20 +653,35 @@ function stopGps(keepFlag){
   if(!keepFlag){try{localStorage.removeItem('kerala-gps-on');}catch(e){}}
   renderGps();
 }
+function gpsRole(){try{return localStorage.getItem('kerala-role')==='recorder'?'recorder':'viewer';}catch(e){return 'viewer';}}
+function gpsName(){try{return localStorage.getItem('kerala-name')||'Car phone';}catch(e){return 'Car phone';}}
 function renderGps(){
   const el=document.getElementById('gps');if(!el)return;
-  const inClaude=!!(window.claude&&window.claude.use);
-  let h='<div class="gpshead"><b>Live GPS</b><span class="chip s-'+(GPS.on&&gpsFresh()?'ok':'idle')+'">'+(GPS.on?(gpsFresh()?'Tracking':'Waiting for GPS'):'Off')+'</span></div>';
+  if(document.activeElement&&document.activeElement.id==='gpsName')return;
+  const inClaude=!!(window.claude&&window.claude.use),rec=gpsRole()==='recorder',pp=state.pos;
+  const fresh=GPS.on&&gpsFresh();
+  let h='<div class="gpshead"><b>Live GPS</b><span class="chip s-'+(rec&&fresh?'ok':'idle')+'">'+(rec?(GPS.on?(fresh?'Recording':'Waiting for GPS'):'Off'):'Viewer only')+'</span></div>';
   let msg='';
   if(inClaude)msg='GPS is blocked inside Claude pages. Open the hosted copy of this tracker on your phone for live tracking.';
+  else if(!rec){
+    msg='This phone only views the trip. It does not record your location.';
+    if(pp&&pp.g&&pp.by)msg+=' Recording phone: '+pp.by+', last position at '+hm(minOfIso(pp.t))+'.';else msg+=' No phone is recording yet.';
+  }
   else if(GPS.err==='denied')msg='Location is blocked for this page. In Chrome tap the lock icon by the address, open Permissions, allow Location, then tap Start again.';
   else if(GPS.err==='unsupported')msg='This browser has no location support.';
   else if(GPS.err)msg=GPS.err;
   else if(GPS.on&&GPS.fix){const age=Math.max(0,Math.round((Date.now()-GPS.fix.t)/1000));msg='Last fix '+age+' s ago, within '+Math.round(GPS.fix.acc)+' m'+(GPS.fix.spd!=null?', '+Math.round(GPS.fix.spd)+' km/h':'')+'. Stops log themselves when you arrive.';}
   else if(GPS.on)msg='Looking for a GPS fix. Keep the sky in view for the first minute.';
-  else msg='Tap Start once each day and leave the screen on in the car mount. It uses the GPS chip, so it works without mobile signal.';
+  else msg='This is the recording phone. Tap Start once each day and leave the screen on in the car mount. It uses the GPS chip, so it works without mobile signal.';
+  if(rec&&!inClaude&&pp&&pp.g&&pp.by&&pp.by!==gpsName()&&Date.now()-(pp.u||0)<300000)msg+=' Warning: '+pp.by+' is also recording. Only one phone should record.';
   h+='<p class="hint" style="margin:6px 0 8px">'+esc(msg)+'</p>';
-  h+='<button class="btn '+(GPS.on?'':'primary')+'" type="button" data-act="'+(GPS.on?'gpsoff':'gpson')+'"'+(inClaude?' disabled':'')+'>'+(GPS.on?'Stop live tracking':'Start live tracking')+'</button>';
+  if(!inClaude){
+    if(!rec)h+='<button class="btn" type="button" data-act="gprole" data-r="recorder">Make this the recording phone</button>';
+    else{
+      if(!GPS.on)h+='<label class="msg" for="gpsName" style="display:block;margin-bottom:4px">Name of this phone (everyone sees it)</label><input id="gpsName" type="text" maxlength="24" autocomplete="off" value="'+esc(gpsName())+'" style="width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);margin-bottom:8px">';
+      h+='<div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn '+(GPS.on?'':'primary')+'" type="button" data-act="'+(GPS.on?'gpsoff':'gpson')+'">'+(GPS.on?'Stop live tracking':'Start live tracking')+'</button>'+(GPS.on?'':'<button class="btn" type="button" data-act="gprole" data-r="viewer">Switch to viewer</button>')+'</div>';
+    }
+  }
   el.innerHTML=h;
 }
 function renderLive(){renderYday();renderHead();renderBanner();renderMap();if(!listFocused())renderList();renderTabs();chartLive();renderGps();}
@@ -1082,7 +1101,8 @@ document.addEventListener('click',e=>{
   else if(a==='syncoff'){SYNC.url='';SYNC.key='';SYNC.ok=null;SYNC.msg='Disconnected. Data stays on this phone.';syncStore();renderSync();}
   else if(a==='pulllog'){LOGB.msg='Reading the GPS log...';renderSync();pullLog();}
   else if(a==='openday'){selDay=+t.dataset.day;selStop=null;renderAll();const r=document.getElementById('review');if(r&&r.scrollIntoView)r.scrollIntoView({block:'start',behavior:'smooth'});}
-  else if(a==='gpson'){startGps();}
+  else if(a==='gprole'){try{localStorage.setItem('kerala-role',t.dataset.r);}catch(x){}if(t.dataset.r==='viewer'){stopGps();try{localStorage.removeItem('kerala-gps-on');}catch(x){}}renderGps();}
+  else if(a==='gpson'){const nb=document.getElementById('gpsName');if(nb&&nb.value.trim()){try{localStorage.setItem('kerala-name',nb.value.trim().slice(0,24));}catch(x){}}startGps();}
   else if(a==='gpsoff'){stopGps();}
   else if(a==='mapmode'){mapMode=t.dataset.m;renderMap();}
   else if(a==='mapstop'){selStop=t.dataset.stop;renderAll();const r=document.getElementById('row-'+selStop);if(r)r.scrollIntoView({block:'center',behavior:'smooth'});}
@@ -1118,7 +1138,7 @@ renderAll();
 initDb();
 syncNow();setTimeout(pullLog,2500);window.addEventListener('online',()=>{syncNow();pullLog();});setInterval(syncNow,45000);setInterval(pullLog,300000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&GPS.on)wake();});
-try{if(localStorage.getItem('kerala-gps-on')==='1'&&!(window.claude&&window.claude.use))startGps();}catch(e){}
+try{if(localStorage.getItem('kerala-gps-on')==='1'&&gpsRole()==='recorder'&&!(window.claude&&window.claude.use))startGps();}catch(e){}
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!(window.claude&&window.claude.use))navigator.serviceWorker.register('sw.js').catch(()=>{});
 setInterval(()=>{if(mode==='live'){renderHead();renderBanner();renderMap();if(!listFocused())renderList();renderTabs();chartLive();renderGps();}},30000);
 </script>
