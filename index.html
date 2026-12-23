@@ -97,6 +97,7 @@ button,input,textarea{font:inherit;color:inherit}
 </style>
 <div class="wrap">
   <nav class="tabs" id="tabs" role="tablist" aria-label="Trip days"></nav>
+  <div class="quick" id="quick"><button class="btn" type="button" data-act="jxgo" data-t="j">+ Log</button><button class="btn" type="button" data-act="jxgo" data-t="c">+ Cost</button><button class="btn" type="button" data-act="jxgo" data-t="s">Settle up</button></div>
 
 <style>
 .banner{padding:16px;border-left:8px solid var(--idle)}
@@ -259,6 +260,7 @@ table.trip th{font:600 12px var(--f-body);letter-spacing:.05em;text-transform:up
 table.trip td.wrapc{white-space:normal;min-width:180px}
 table.trip tr.cur{background:color-mix(in srgb,var(--sign) 14%,var(--card))}
 </style>
+  <section class="card journal" id="journal" aria-label="Trip journal and costs"></section>
   <section class="charts" aria-label="Plan versus actual charts">
     <div class="card ch wide" id="ch0"></div>
     <div class="card ch" id="ch1"></div>
@@ -304,6 +306,25 @@ footer{margin-top:20px;font-size:13px;color:var(--mut)}
 .ropt .rh{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;opacity:.7;margin:6px 0 2px}
 .ropt ul{margin:0 0 8px;padding-left:18px;font-size:14px}
 .ropt .btn{margin:4px 0 10px}
+
+.quick{display:flex;gap:8px;margin:8px 0}.quick .btn{flex:1;min-height:44px}
+.journal{padding:14px;margin:12px 0}
+.jxhead{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:8px}
+.jxhead h3{margin:0;font-size:20px}
+.seg3{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg3 button{min-height:40px;padding:6px 12px;border:0;background:var(--card);font:inherit;font-weight:600;cursor:pointer}
+.seg3 button[aria-selected=true]{background:var(--accent);color:var(--on-accent)}
+.jxday{margin:14px 0 4px;font-weight:700;border-bottom:2px solid var(--line);padding-bottom:3px}
+.jxi{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.jxi .jt{min-width:52px;font-weight:700}
+.jxtot{display:flex;justify-content:space-between;align-items:baseline;margin:10px 0;font-size:18px}.jxtot b{font-size:26px}
+.jxcats{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.jxtab{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}.jxtab th,.jxtab td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}.jxtab th:first-child,.jxtab td:first-child{text-align:left}
+.jxtab .pos{color:var(--ok);font-weight:700}.jxtab .neg{color:var(--behind);font-weight:700}
+.jxpay{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.addform .chk{display:flex;flex-wrap:wrap;gap:8px}.addform .ck{display:flex;align-items:center;gap:6px;margin:0;font-weight:500;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px}
+.addform .ck input{width:auto;min-height:0}.addform .lbl2{margin:10px 0 4px;font-size:13px;font-weight:600}
+.pp{margin:6px 0}
 </style>
   <section class="card data" id="data">
     <h3>Trip data</h3>
@@ -645,6 +666,183 @@ function renderRouteBox(){
      +(r.info?'<p class="msg">Shown for reference. This option is not offered as the plan.</p>':(k===cur?'':'<button class="btn small primary" type="button" data-act="routepick" data-r="'+k+'"'+(canEdit?'':' disabled')+'>Use this route</button>'))
      +'</details>';}).join('')+'</div>';
 }
+/* ===== Trip journal, costs and settle-up. Stored in the same synced data as plan edits (keys start with ~) ===== */
+const JX={tab:'j',form:null,edit:null,arm:null,loc:null,msg:'',cat:'food'};
+const CATS=[['food','Food'],['fuel','Fuel'],['toll','Toll'],['stay','Stay'],['tickets','Tickets'],['parking','Parking'],['other','Other']];
+const LOGTYPES=[['stop','Different stop'],['food','Restaurant'],['route','Route change'],['fuel','Fuel stop'],['note','Note']];
+function kvs(prefix){const out=[];Object.keys(state.checks).forEach(k=>{if(k.indexOf(prefix)===0){const c=state.checks[k];if(c&&c.v)out.push(Object.assign({_u:c.u||0},c.v));}});return out;}
+function putKV(key,v){if(mode!=='live')return false;state.checks[key]={u:Date.now(),v:v};saveLocal();syncSoon();return true;}
+function people(){const c=state.checks['~cfg~people'];const v=c&&c.v;return (v&&v.length)?v:[{id:'p1',name:'Family 1',w:3},{id:'p2',name:'Family 2',w:3}];}
+function pname(id){const p=people().find(x=>x.id===id);return p?p.name:'?';}
+function pw(id){const p=people().find(x=>x.id===id);return p?(+p.w||1):0;}
+const rupee=p=>'₹'+(p/100).toLocaleString('en-IN',{minimumFractionDigits:0,maximumFractionDigits:2});
+const newId=()=>'x'+Date.now().toString(36)+Math.floor(Math.random()*1296).toString(36);
+const gmap=(la,ln)=>'https://www.google.com/maps?q='+la+','+ln;
+function dayOfMin(m){return Math.max(0,Math.min(8,Math.floor((m-dayStart(0))/1440)));}
+function nowIsoLocal(){return isoOf(nowMin());}
+function getLoc(){
+  JX.loc=null;const setTxt=t=>{const e=document.getElementById('jxLoc');if(e)e.textContent=t;};
+  if(typeof GPS!=='undefined'&&GPS.fix&&Date.now()-GPS.fix.t<120000){JX.loc={lat:GPS.fix.lat,lng:GPS.fix.lng,acc:GPS.fix.acc};setTxt('Location captured, within '+Math.round(GPS.fix.acc)+' m');return;}
+  if(!navigator.geolocation||(window.claude&&window.claude.use)){setTxt('No location on this device. You can still save.');return;}
+  setTxt('Getting your location...');
+  navigator.geolocation.getCurrentPosition(p=>{JX.loc={lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:p.coords.accuracy};setTxt('Location captured, within '+Math.round(p.coords.accuracy)+' m');},
+    ()=>setTxt('Location not available. Allow location for this page to attach it. You can still save.'),{enableHighAccuracy:true,timeout:9000,maximumAge:60000});
+}
+function calcSettle(){
+  const P=people(),paid={},share={};P.forEach(p=>{paid[p.id]=0;share[p.id]=0;});let total=0;const cats={};
+  kvs('~exp~').forEach(e=>{if(paid[e.by]===undefined)return;total+=e.amt;cats[e.cat]=(cats[e.cat]||0)+e.amt;paid[e.by]+=e.amt;
+    const sp=(e.split||[]).filter(id=>share[id]!==undefined);if(!sp.length)return;const W=sp.reduce((a,id)=>a+pw(id),0);let rem=e.amt;
+    sp.forEach((id,i)=>{const part=i===sp.length-1?rem:Math.floor(e.amt*pw(id)/W);share[id]+=part;rem-=part;});});
+  const bal={};P.forEach(p=>{bal[p.id]=paid[p.id]-share[p.id];});
+  kvs('~pay~').forEach(y=>{if(bal[y.from]!==undefined&&bal[y.to]!==undefined){bal[y.from]+=y.amt;bal[y.to]-=y.amt;}});
+  const cr=P.filter(p=>bal[p.id]>0).map(p=>({id:p.id,a:bal[p.id]})).sort((a,b)=>b.a-a.a),db=P.filter(p=>bal[p.id]<0).map(p=>({id:p.id,a:-bal[p.id]})).sort((a,b)=>b.a-a.a),tr=[];
+  let i=0,j=0;while(i<db.length&&j<cr.length){const x=Math.min(db[i].a,cr[j].a);if(x>0)tr.push({from:db[i].id,to:cr[j].id,amt:x});db[i].a-=x;cr[j].a-=x;if(db[i].a<=0)i++;if(cr[j].a<=0)j++;}
+  return {P,paid,share,bal,total,cats,tr};
+}
+function journalItems(){
+  const it=[];
+  kvs('~log~').forEach(l=>it.push({t:l.t,k:'log',l}));
+  kvs('~exp~').forEach(e=>it.push({t:e.t,k:'exp',e}));
+  kvs('~pay~').forEach(y=>it.push({t:y.t,k:'pay',y}));
+  DAYS.forEach(d=>d.stops.forEach(s=>{const c=state.checks[s.id];if(c&&c.a&&c.s!=='cleared'&&c.s!=='skip')it.push({t:c.a,k:'reach',s});}));
+  Object.keys(state.checks).forEach(k=>{const c=state.checks[k];if(!c||!c.u)return;const t=isoOf(Math.floor(c.u/60000)+330);
+    if(k.indexOf('~add~')===0&&c.v)it.push({t,k:'plan',txt:'Added to plan: '+c.v.name+' ('+c.v.t+')'});
+    else if(k.indexOf('~add~')===0&&!c.v)it.push({t,k:'plan',txt:'Removed an added stop'});
+    else if(k.indexOf('~del~')===0&&c.off!==1&&STOPS[k.slice(5)])it.push({t,k:'plan',txt:'Dropped from plan: '+STOPS[k.slice(5)].name});
+    else if(k.indexOf('~del~')===0&&c.off===1&&STOPS[k.slice(5)])it.push({t,k:'plan',txt:'Put back in plan: '+STOPS[k.slice(5)].name});
+    else if(k.indexOf('~route~')===0&&c.r)it.push({t,k:'plan',txt:'Switched to route '+c.r+' for day '+k.slice(8)});});
+  it.sort((a,b)=>a.t<b.t?-1:a.t>b.t?1:0);return it;
+}
+function armBtn(id,act,label){return '<button class="link rm" type="button" data-act="'+act+'" data-id="'+id+'">'+(JX.arm===id?'Tap again to delete':label)+'</button>';}
+function locLink(o){return (o&&o.lat!=null)?' <a href="'+gmap(o.lat,o.lng)+'" target="_blank" rel="noopener">Open location in Maps</a>':'';}
+function renderJournal(force){
+  const el=document.getElementById('journal');if(!el)return;
+  if(JX.form&&!force)return;
+  const live=mode==='live',tabs=[['j','Journal'],['c','Costs'],['s','Settle up']];
+  let h='<div class="jxhead"><h3>Trip journal and costs</h3><div class="seg3" role="tablist">'+tabs.map(t=>'<button type="button" role="tab" data-act="jxtab" data-t="'+t[0]+'" aria-selected="'+(JX.tab===t[0])+'">'+t[1]+'</button>').join('')+'</div></div>';
+  if(!live)h+='<p class="msg">Switch to Live trip to add entries.</p>';
+  if(JX.tab==='j')h+=jxJournalHtml(live);else if(JX.tab==='c')h+=jxCostsHtml(live);else h+=jxSettleHtml(live);
+  el.innerHTML=h;
+  if(JX.form==='log'||JX.form==='exp'){if(!JX.edit)getLoc();else{const e=document.getElementById('jxLoc');if(e)e.textContent='Original location kept.';}}
+}
+function jxJournalHtml(live){
+  let h='';
+  if(JX.form==='log'){
+    const d=DAYS[selDay],now=nowIsoLocal();
+    h+='<div class="addform"><b>Log something</b>'
+     +'<div class="grid2"><div><label for="lgType">What happened</label><select id="lgType">'+LOGTYPES.map(t=>'<option value="'+t[0]+'">'+t[1]+'</option>').join('')+'</select></div><div><label for="lgTime">Time</label><input id="lgTime" type="time" value="'+now.slice(11,16)+'"></div></div>'
+     +'<label for="lgTitle">Place or title</label><input id="lgTitle" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Lunch at Hotel Saravana, Dindigul">'
+     +'<label for="lgNote">Note (optional)</label><input id="lgNote" type="text" maxlength="200" autocomplete="off" placeholder="Why we changed, how it was, what we paid">'
+     +'<label for="lgRep">This replaces a planned stop (optional)</label><select id="lgRep"><option value="">Nothing, just a log</option>'+d.stops.map(s=>'<option value="'+s.id+'">'+esc(s.t+' '+s.name)+'</option>').join('')+'</select>'
+     +'<label for="lgBy">Your name</label><input id="lgBy" type="text" maxlength="24" autocomplete="off" value="'+esc((function(){try{return localStorage.getItem('kerala-me')||'';}catch(e){return '';}})())+'">'
+     +'<p class="msg" id="jxLoc">Getting your location...</p><p class="msg" id="jxMsg">'+esc(JX.msg)+'</p>'
+     +'<div class="row"><button class="btn primary" type="button" data-act="lgsave">Save to journal</button><button class="btn" type="button" data-act="jxcancel">Cancel</button></div></div>';
+  }else h+='<div class="addrow"><button class="btn primary" type="button" data-act="jxnew" data-f="log"'+(live?'':' disabled')+'>+ Log something</button></div>';
+  const items=journalItems();
+  if(!items.length)return h+'<p class="msg">Nothing yet. Stops you reach, plan changes, costs and your own entries all show up here.</p>';
+  const byDay={};items.forEach(x=>{const di=dayOfMin(minOfIso(x.t));(byDay[di]=byDay[di]||[]).push(x);});
+  Object.keys(byDay).map(Number).sort((a,b)=>b-a).forEach(di=>{
+    h+='<div class="jxday">'+esc(DAYS[di].dow+' '+DAYS[di].date+': '+DAYS[di].title)+'</div>'+byDay[di].map(jxItemHtml).join('');});
+  return h;
+}
+function jxItemHtml(x){
+  const tm='<span class="jt num">'+esc(x.t.slice(11,16))+'</span>';
+  if(x.k==='reach')return '<div class="jxi">'+tm+'<div><span class="chip s-ok">Reached</span> '+esc(x.s.name)+'</div></div>';
+  if(x.k==='plan')return '<div class="jxi">'+tm+'<div><span class="chip s-idle">Plan</span> '+esc(x.txt)+'</div></div>';
+  if(x.k==='exp'){const e=x.e;return '<div class="jxi">'+tm+'<div><span class="chip s-late">'+rupee(e.amt)+'</span> <b>'+esc(e.what)+'</b><div class="msg">'+esc((CATS.find(c=>c[0]===e.cat)||['','Other'])[1])+', paid by '+esc(pname(e.by))+(e.who?' ('+esc(e.who)+')':'')+locLink(e)+'</div></div></div>';}
+  if(x.k==='pay'){const y=x.y;return '<div class="jxi">'+tm+'<div><span class="chip s-ok">Settled</span> '+esc(pname(y.from))+' paid '+esc(pname(y.to))+' '+rupee(y.amt)+'</div></div>';}
+  const l=x.l;const ty=(LOGTYPES.find(t=>t[0]===l.type)||['','Note'])[1];
+  return '<div class="jxi">'+tm+'<div><span class="chip s-idle">'+esc(ty)+'</span> <b>'+esc(l.title||'')+'</b>'+(l.note?'<div class="msg">'+esc(l.note)+'</div>':'')+(l.rep&&STOPS[l.rep]?'<div class="msg">Instead of: '+esc(STOPS[l.rep].name)+'</div>':'')+'<div class="msg">'+(l.by?esc(l.by)+'. ':'')+locLink(l)+'</div>'+armBtn(l.id,'lgdel','Delete')+'</div></div>';
+}
+function jxCostsHtml(live){
+  let h='';const S=calcSettle(),P=S.P;
+  if(JX.form==='exp'){
+    const ed=JX.edit?kvs('~exp~').find(e=>e.id===JX.edit):null,now=nowIsoLocal();
+    const sp=ed?ed.split:P.map(p=>p.id);
+    h+='<div class="addform"><b>'+(ed?'Edit cost':'Add a cost')+'</b>'
+     +'<div class="grid2"><div><label for="exAmt">Amount in rupees</label><input id="exAmt" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" value="'+(ed?(ed.amt/100):'')+'"></div><div><label for="exTime">Time</label><input id="exTime" type="time" value="'+(ed?ed.t.slice(11,16):now.slice(11,16))+'"></div></div>'
+     +'<label for="exWhat">What was it for</label><input id="exWhat" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Lunch at Udumalpet, diesel, toll" value="'+esc(ed?ed.what:'')+'">'
+     +'<div class="grid2"><div><label for="exCat">Category</label><select id="exCat">'+CATS.map(c=>'<option value="'+c[0]+'"'+((ed?ed.cat:'food')===c[0]?' selected':'')+'>'+c[1]+'</option>').join('')+'</select></div>'
+     +'<div><label for="exBy">Paid by</label><select id="exBy">'+P.map(p=>'<option value="'+p.id+'"'+(ed&&ed.by===p.id?' selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></div></div>'
+     +'<div class="lbl2">Shared between</div><div class="chk">'+P.map(p=>'<label class="ck"><input type="checkbox" class="exSp" value="'+p.id+'"'+(sp.indexOf(p.id)>=0?' checked':'')+'> '+esc(p.name)+' ('+(+p.w||1)+')</label>').join('')+'</div>'
+     +'<label for="exBy2">Your name</label><input id="exBy2" type="text" maxlength="24" autocomplete="off" value="'+esc((function(){try{return localStorage.getItem('kerala-me')||'';}catch(e){return '';}})())+'">'
+     +'<p class="msg" id="jxLoc">'+(ed?'Original location kept.':'Getting your location...')+'</p><p class="msg" id="jxMsg">'+esc(JX.msg)+'</p>'
+     +'<div class="row"><button class="btn primary" type="button" data-act="exsave">'+(ed?'Save changes':'Add cost')+'</button><button class="btn" type="button" data-act="jxcancel">Cancel</button></div></div>';
+  }else h+='<div class="addrow"><button class="btn primary" type="button" data-act="jxnew" data-f="exp"'+(live?'':' disabled')+'>+ Add a cost</button></div>';
+  h+='<div class="jxtot"><span>Total spent</span><b class="num">'+rupee(S.total)+'</b></div>';
+  const cl=Object.keys(S.cats).sort((a,b)=>S.cats[b]-S.cats[a]);
+  if(cl.length)h+='<div class="jxcats">'+cl.map(c=>'<span class="chip s-idle">'+esc((CATS.find(x=>x[0]===c)||['','Other'])[1])+' '+rupee(S.cats[c])+'</span>').join(' ')+'</div>';
+  const ex=kvs('~exp~').sort((a,b)=>a.t<b.t?1:-1);
+  if(!ex.length)return h+'<p class="msg">No costs yet. Tap Add a cost after you pay for anything.</p>';
+  h+=ex.map(e=>'<div class="jxi"><span class="jt num">'+esc(e.t.slice(5,10).split('-').reverse().join('/')+' '+e.t.slice(11,16))+'</span><div><span class="chip s-late">'+rupee(e.amt)+'</span> <b>'+esc(e.what)+'</b><div class="msg">'+esc((CATS.find(c=>c[0]===e.cat)||['','Other'])[1])+', paid by '+esc(pname(e.by))+', shared by '+esc((e.split||[]).map(pname).join(', '))+locLink(e)+'</div><button class="link" type="button" data-act="exedit" data-id="'+e.id+'">Edit</button> '+armBtn(e.id,'exdel','Delete')+'</div></div>').join('');
+  return h;
+}
+function jxSettleHtml(live){
+  const S=calcSettle(),P=S.P;let h='';
+  h+='<div class="jxtot"><span>Total spent</span><b class="num">'+rupee(S.total)+'</b></div>';
+  h+='<table class="jxtab"><thead><tr><th>Who</th><th>Paid</th><th>Share</th><th>Gets or pays</th></tr></thead><tbody>'+P.map(p=>{const b=S.bal[p.id];return '<tr><td>'+esc(p.name)+'</td><td class="num">'+rupee(S.paid[p.id])+'</td><td class="num">'+rupee(S.share[p.id])+'</td><td class="num '+(b>0?'pos':b<0?'neg':'')+'">'+(b>0?'gets ':b<0?'pays ':'')+rupee(Math.abs(b))+'</td></tr>';}).join('')+'</tbody></table>';
+  if(!S.tr.length)h+='<p class="msg">'+(S.total?'Everyone is settled.':'Add costs to see who owes whom.')+'</p>';
+  else h+='<div class="jxsettle"><b>To settle up</b>'+S.tr.map((t,i)=>'<div class="jxpay"><span>'+esc(pname(t.from))+' pays '+esc(pname(t.to))+' <b class="num">'+rupee(t.amt)+'</b></span><button class="btn small" type="button" data-act="paydo" data-i="'+i+'"'+(live?'':' disabled')+'>Mark as paid</button></div>').join('')+'</div>';
+  h+='<div class="row" style="margin-top:10px"><button class="btn small" type="button" data-act="jxcopy">Copy summary for WhatsApp</button><button class="btn small" type="button" data-act="jxcsv">Download costs as a file</button><span class="msg" id="jxCopyMsg"></span></div>';
+  h+='<details class="ropt" style="margin-top:12px"><summary><b>Who is sharing the costs</b></summary><p class="msg">Each cost is split by the numbers in brackets (people in that family). Rename the groups or add a person below.</p><div id="jxPeople">'+P.map((p,i)=>'<div class="grid2 pp"><input class="ppn" type="text" maxlength="24" value="'+esc(p.name)+'" aria-label="Name"><input class="ppw" type="number" inputmode="numeric" min="1" max="10" value="'+(+p.w||1)+'" aria-label="People"></div>').join('')+'</div>'+(P.length<6?'<button class="btn small" type="button" data-act="ppadd">Add a person or family</button> ':'')+'<button class="btn small primary" type="button" data-act="ppsave"'+(live?'':' disabled')+'>Save names</button><span class="msg" id="ppMsg"></span></details>';
+  return h;
+}
+function jxSummaryText(){
+  const S=calcSettle();let t='*Kerala trip costs*\nTotal: '+rupee(S.total)+'\n\n';
+  S.P.forEach(p=>{const b=S.bal[p.id];t+=p.name+': paid '+rupee(S.paid[p.id])+', share '+rupee(S.share[p.id])+(b?(b>0?', gets ':', pays ')+rupee(Math.abs(b)):', settled')+'\n';});
+  if(S.tr.length){t+='\n*To settle*\n'+S.tr.map(x=>pname(x.from)+' pays '+pname(x.to)+' '+rupee(x.amt)).join('\n')+'\n';}
+  const ex=kvs('~exp~').sort((a,b)=>a.t<b.t?-1:1);if(ex.length)t+='\n*Costs*\n'+ex.map(e=>e.t.slice(8,10)+'/'+e.t.slice(5,7)+' '+e.t.slice(11,16)+' '+e.what+' '+rupee(e.amt)+' (paid by '+pname(e.by)+')').join('\n');
+  return t;
+}
+function jxCsv(){
+  const q=s=>'"'+String(s==null?'':s).replace(/"/g,'""')+'"';
+  const rows=[['Date','Time','Day','Category','What','Paid by','Amount (Rs)','Shared by','Entered by','Latitude','Longitude']];
+  kvs('~exp~').sort((a,b)=>a.t<b.t?-1:1).forEach(e=>rows.push([e.t.slice(0,10),e.t.slice(11,16),'Day '+(dayOfMin(minOfIso(e.t))+1),e.cat,e.what,pname(e.by),(e.amt/100).toFixed(2),(e.split||[]).map(pname).join(' + '),e.who||'',e.lat==null?'':e.lat,e.lng==null?'':e.lng]));
+  return rows.map(r=>r.map(q).join(',')).join('\n');
+}
+function jxRemember(name){try{if(name)localStorage.setItem('kerala-me',name);}catch(e){}}
+function jxClick(a,t){
+  if(a==='jxgo'){JX.tab=t.dataset.t;JX.form=t.dataset.t==='j'?'log':t.dataset.t==='c'?'exp':null;JX.edit=null;JX.msg='';renderJournal(true);const el=document.getElementById('journal');if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'});return true;}
+  if(a==='jxtab'){JX.tab=t.dataset.t;JX.form=null;JX.edit=null;JX.msg='';renderJournal(true);return true;}
+  if(a==='jxnew'){JX.form=t.dataset.f;JX.edit=null;JX.msg='';renderJournal(true);return true;}
+  if(a==='jxcancel'){JX.form=null;JX.edit=null;JX.msg='';renderJournal(true);return true;}
+  if(a==='lgsave'){
+    const title=document.getElementById('lgTitle').value.trim(),tm=document.getElementById('lgTime').value;
+    if(!title){JX.msg='Add a place or title.';document.getElementById('jxMsg').textContent=JX.msg;return true;}
+    const by=document.getElementById('lgBy').value.trim();jxRemember(by);
+    const iso=nowIsoLocal().slice(0,10)+'T'+(/^\d\d:\d\d$/.test(tm)?tm:nowIsoLocal().slice(11,16));
+    const id=newId(),loc=JX.loc||{};
+    putKV('~log~'+id,{id,t:iso,type:document.getElementById('lgType').value,title,note:document.getElementById('lgNote').value.trim(),rep:document.getElementById('lgRep').value||null,by,lat:loc.lat==null?null:loc.lat,lng:loc.lng==null?null:loc.lng});
+    JX.form=null;JX.msg='';renderJournal(true);return true;}
+  if(a==='lgdel'){const id=t.dataset.id;if(JX.arm!==id){JX.arm=id;clearTimeout(JX.t);JX.t=setTimeout(()=>{JX.arm=null;renderJournal(true);},4000);renderJournal(true);return true;}
+    JX.arm=null;putKV('~log~'+id,null);renderJournal(true);return true;}
+  if(a==='exsave'){
+    const amt=Math.round(parseFloat(document.getElementById('exAmt').value)*100),what=document.getElementById('exWhat').value.trim(),tm=document.getElementById('exTime').value;
+    const sp=Array.prototype.slice.call(document.querySelectorAll('.exSp:checked')).map(x=>x.value);
+    const say=m=>{JX.msg=m;document.getElementById('jxMsg').textContent=m;};
+    if(!(amt>0))return say('Enter the amount.'),true;if(!what)return say('Say what it was for.'),true;if(!sp.length)return say('Choose who shares this cost.'),true;
+    const by2=document.getElementById('exBy2').value.trim();jxRemember(by2);
+    const ed=JX.edit?kvs('~exp~').find(e=>e.id===JX.edit):null;
+    const iso=(ed?ed.t.slice(0,10):nowIsoLocal().slice(0,10))+'T'+(/^\d\d:\d\d$/.test(tm)?tm:nowIsoLocal().slice(11,16));
+    const loc=ed?{lat:ed.lat,lng:ed.lng}:(JX.loc||{});const id=ed?ed.id:newId();
+    putKV('~exp~'+id,{id,amt,what,cat:document.getElementById('exCat').value,by:document.getElementById('exBy').value,split:sp,t:iso,who:by2,lat:loc.lat==null?null:loc.lat,lng:loc.lng==null?null:loc.lng});
+    JX.form=null;JX.edit=null;JX.msg='';renderJournal(true);return true;}
+  if(a==='exedit'){JX.tab='c';JX.form='exp';JX.edit=t.dataset.id;JX.msg='';renderJournal(true);return true;}
+  if(a==='exdel'){const id=t.dataset.id;if(JX.arm!==id){JX.arm=id;clearTimeout(JX.t);JX.t=setTimeout(()=>{JX.arm=null;renderJournal(true);},4000);renderJournal(true);return true;}
+    JX.arm=null;putKV('~exp~'+id,null);renderJournal(true);return true;}
+  if(a==='paydo'){const S=calcSettle(),x=S.tr[+t.dataset.i];if(!x)return true;const id=newId();putKV('~pay~'+id,{id,from:x.from,to:x.to,amt:x.amt,t:nowIsoLocal()});renderJournal(true);return true;}
+  if(a==='ppadd'){const box=document.getElementById('jxPeople');const d=document.createElement('div');d.className='grid2 pp';d.innerHTML='<input class="ppn" type="text" maxlength="24" value="" placeholder="Name" aria-label="Name"><input class="ppw" type="number" inputmode="numeric" min="1" max="10" value="1" aria-label="People">';box.appendChild(d);return true;}
+  if(a==='ppsave'){const cur=people(),rows=document.querySelectorAll('#jxPeople .pp'),out=[];
+    rows.forEach((r,i)=>{const n=r.querySelector('.ppn').value.trim(),w=Math.max(1,Math.min(10,+r.querySelector('.ppw').value||1));if(!n)return;out.push({id:cur[i]?cur[i].id:('p'+Date.now().toString(36)+i),name:n,w});});
+    if(out.length<cur.length){document.getElementById('ppMsg').textContent='Names cannot be left empty or removed.';return true;}
+    putKV('~cfg~people',out);JX.form=null;renderJournal(true);return true;}
+  if(a==='jxcopy'){const txt=jxSummaryText(),m=document.getElementById('jxCopyMsg');
+    const fb=()=>{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');m.textContent='Copied.';}catch(e){m.textContent='Copy failed.';}ta.remove();};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(()=>m.textContent='Copied. Paste it in WhatsApp.').catch(fb);else fb();return true;}
+  if(a==='jxcsv'){try{const b=new Blob([jxCsv()],{type:'text/csv'}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download='kerala-trip-costs.csv';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);}catch(e){}return true;}
+  return false;
+}
+
 function planClick(a,t){
   if(a==='routepick'){setPlan('~route~d'+(selDay+1),{r:t.dataset.r});return true;}
   if(a==='addopen'){ADD.open=true;ADD.day=selDay;ADD.res=[];ADD.pick=null;ADD.msg='';ADD.q='';ADD.focusQ=true;renderAddBox();return true;}
@@ -1321,12 +1519,13 @@ function renderData(){
   box.value=JSON.stringify({v:1,checks:state.checks,pos:state.pos});
 }
 
-function renderAll(){renderYday();renderReview();renderSync();renderGps();renderHead();renderTabs();renderBanner();renderMap();if(!listFocused())renderList();renderCharts();renderData();}
+function renderAll(){renderYday();renderReview();renderSync();renderGps();renderHead();renderTabs();renderBanner();renderMap();if(!listFocused())renderList();renderCharts();renderData();renderJournal();}
 
 /* ===== Events ===== */
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;
   if(planClick(a,t))return;
+  if(jxClick(a,t))return;
   if(a==='tab'){selDay=+t.dataset.day;selStop=null;try{history.replaceState(null,'','#day-'+(selDay+1));}catch(x){}renderAll();}
   else if(a==='mode'){mode=t.dataset.mode;const L=liveDay();selDay=(L>=0&&L<=8)?L:(mode==='preview'?1:selDay);selStop=null;renderAll();}
   else if(a==='syncsave'){const u=document.getElementById('syncUrl').value.trim(),k=document.getElementById('syncKey').value.trim();
