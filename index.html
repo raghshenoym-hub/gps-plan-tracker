@@ -681,18 +681,20 @@ const gmap=(la,ln)=>'https://www.google.com/maps?q='+la+','+ln;
 function dayOfMin(m){return Math.max(0,Math.min(8,Math.floor((m-dayStart(0))/1440)));}
 function nowIsoLocal(){return isoOf(nowMin());}
 function getLoc(){
-  JX.loc=null;const setTxt=t=>{const e=document.getElementById('jxLoc');if(e)e.textContent=t;};
-  if(typeof GPS!=='undefined'&&GPS.fix&&Date.now()-GPS.fix.t<120000){JX.loc={lat:GPS.fix.lat,lng:GPS.fix.lng,acc:GPS.fix.acc};setTxt('Location captured, within '+Math.round(GPS.fix.acc)+' m');return;}
+  JX.loc=null;JX.gps=null;const setTxt=t=>{const e=document.getElementById('jxLoc');if(e&&!JX.pick)e.textContent=t;};
+  if(typeof GPS!=='undefined'&&GPS.fix&&Date.now()-GPS.fix.t<120000){JX.gps=JX.loc={lat:GPS.fix.lat,lng:GPS.fix.lng,acc:GPS.fix.acc};setTxt('Location captured, within '+Math.round(GPS.fix.acc)+' m');return;}
   if(!navigator.geolocation||(window.claude&&window.claude.use)){setTxt('No location on this device. You can still save.');return;}
   setTxt('Getting your location...');
-  navigator.geolocation.getCurrentPosition(p=>{JX.loc={lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:p.coords.accuracy};setTxt('Location captured, within '+Math.round(p.coords.accuracy)+' m');},
+  navigator.geolocation.getCurrentPosition(p=>{const g={lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:p.coords.accuracy};JX.gps=g;if(!JX.pick)JX.loc=g;setTxt('Location captured, within '+Math.round(p.coords.accuracy)+' m');},
     ()=>setTxt('Location not available. Allow location for this page to attach it. You can still save.'),{enableHighAccuracy:true,timeout:9000,maximumAge:60000});
 }
+const ew=(e,id)=>e.rat==='head'?pw(id):(e.rat&&typeof e.rat==='object'?(+e.rat[id]||0):1);
+function splitText(e){const sp=(e.split||[]);if(e.rat==='head')return 'by number of people, '+sp.map(pname).join(' + ');if(e.rat&&typeof e.rat==='object'){const T=sp.reduce((a,id)=>a+(+e.rat[id]||0),0)||1;return sp.map(id=>pname(id)+' '+Math.round(100*(+e.rat[id]||0)/T)+'%').join(', ');}return sp.length===2?'50:50, '+sp.map(pname).join(' + '):'equal shares, '+sp.map(pname).join(' + ');}
 function calcSettle(){
   const P=people(),paid={},share={};P.forEach(p=>{paid[p.id]=0;share[p.id]=0;});let total=0;const cats={};
   kvs('~exp~').forEach(e=>{if(paid[e.by]===undefined)return;total+=e.amt;cats[e.cat]=(cats[e.cat]||0)+e.amt;paid[e.by]+=e.amt;
-    const sp=(e.split||[]).filter(id=>share[id]!==undefined);if(!sp.length)return;const W=sp.reduce((a,id)=>a+pw(id),0);let rem=e.amt;
-    sp.forEach((id,i)=>{const part=i===sp.length-1?rem:Math.floor(e.amt*pw(id)/W);share[id]+=part;rem-=part;});});
+    const sp=(e.split||[]).filter(id=>share[id]!==undefined);if(!sp.length)return;let W=sp.reduce((a,id)=>a+ew(e,id),0);const eq=W<=0;if(eq)W=sp.length;let rem=e.amt;
+    sp.forEach((id,i)=>{const part=i===sp.length-1?rem:Math.floor(e.amt*(eq?1:ew(e,id))/W);share[id]+=part;rem-=part;});});
   const bal={};P.forEach(p=>{bal[p.id]=paid[p.id]-share[p.id];});
   kvs('~pay~').forEach(y=>{if(bal[y.from]!==undefined&&bal[y.to]!==undefined){bal[y.from]+=y.amt;bal[y.to]-=y.amt;}});
   const cr=P.filter(p=>bal[p.id]>0).map(p=>({id:p.id,a:bal[p.id]})).sort((a,b)=>b.a-a.a),db=P.filter(p=>bal[p.id]<0).map(p=>({id:p.id,a:-bal[p.id]})).sort((a,b)=>b.a-a.a),tr=[];
@@ -731,7 +733,9 @@ function jxJournalHtml(live){
     const d=DAYS[selDay],now=nowIsoLocal();
     h+='<div class="addform"><b>Log something</b>'
      +'<div class="grid2"><div><label for="lgType">What happened</label><select id="lgType">'+LOGTYPES.map(t=>'<option value="'+t[0]+'">'+t[1]+'</option>').join('')+'</select></div><div><label for="lgTime">Time</label><input id="lgTime" type="time" value="'+now.slice(11,16)+'"></div></div>'
-     +'<label for="lgTitle">Place or title</label><input id="lgTitle" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Lunch at Hotel Saravana, Dindigul">'
+     +'<label for="lgQ">Search the place on the map</label><input id="lgQ" type="search" autocomplete="off" autocapitalize="off" placeholder="Type a restaurant, town or landmark">'
+     +'<div class="addres" id="lgRes"></div><div class="picked" id="lgPicked" style="display:none"></div>'
+     +'<label for="lgTitle">Title shown in the journal</label><input id="lgTitle" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Lunch at Hotel Saravana">'
      +'<label for="lgNote">Note (optional)</label><input id="lgNote" type="text" maxlength="200" autocomplete="off" placeholder="Why we changed, how it was, what we paid">'
      +'<label for="lgRep">This replaces a planned stop (optional)</label><select id="lgRep"><option value="">Nothing, just a log</option>'+d.stops.map(s=>'<option value="'+s.id+'">'+esc(s.t+' '+s.name)+'</option>').join('')+'</select>'
      +'<label for="lgBy">Your name</label><input id="lgBy" type="text" maxlength="24" autocomplete="off" value="'+esc((function(){try{return localStorage.getItem('kerala-me')||'';}catch(e){return '';}})())+'">'
@@ -752,19 +756,25 @@ function jxItemHtml(x){
   if(x.k==='exp'){const e=x.e;return '<div class="jxi">'+tm+'<div><span class="chip s-late">'+rupee(e.amt)+'</span> <b>'+esc(e.what)+'</b><div class="msg">'+esc((CATS.find(c=>c[0]===e.cat)||['','Other'])[1])+', paid by '+esc(pname(e.by))+(e.who?' ('+esc(e.who)+')':'')+locLink(e)+'</div></div></div>';}
   if(x.k==='pay'){const y=x.y;return '<div class="jxi">'+tm+'<div><span class="chip s-ok">Settled</span> '+esc(pname(y.from))+' paid '+esc(pname(y.to))+' '+rupee(y.amt)+'</div></div>';}
   const l=x.l;const ty=(LOGTYPES.find(t=>t[0]===l.type)||['','Note'])[1];
-  return '<div class="jxi">'+tm+'<div><span class="chip s-idle">'+esc(ty)+'</span> <b>'+esc(l.title||'')+'</b>'+(l.note?'<div class="msg">'+esc(l.note)+'</div>':'')+(l.rep&&STOPS[l.rep]?'<div class="msg">Instead of: '+esc(STOPS[l.rep].name)+'</div>':'')+'<div class="msg">'+(l.by?esc(l.by)+'. ':'')+locLink(l)+'</div>'+armBtn(l.id,'lgdel','Delete')+'</div></div>';
+  return '<div class="jxi">'+tm+'<div><span class="chip s-idle">'+esc(ty)+'</span> <b>'+esc(l.title||'')+'</b>'+(l.place?'<div class="msg">Place: '+esc(l.place)+'</div>':'')+(l.note?'<div class="msg">'+esc(l.note)+'</div>':'')+(l.rep&&STOPS[l.rep]?'<div class="msg">Instead of: '+esc(STOPS[l.rep].name)+'</div>':'')+'<div class="msg">'+(l.by?esc(l.by)+'. ':'')+locLink(l)+'</div>'+armBtn(l.id,'lgdel','Delete')+'</div></div>';
 }
+function lastPayer(P){try{const v=localStorage.getItem('kerala-lastpay');if(P.find(p=>p.id===v))return v;}catch(e){}return P[0].id;}
 function jxCostsHtml(live){
   let h='';const S=calcSettle(),P=S.P;
   if(JX.form==='exp'){
     const ed=JX.edit?kvs('~exp~').find(e=>e.id===JX.edit):null,now=nowIsoLocal();
-    const sp=ed?ed.split:P.map(p=>p.id);
+    const sp=ed?ed.split:P.map(p=>p.id);const rt=ed?(ed.rat==='head'?'head':(ed.rat&&typeof ed.rat==='object'?'pct':'eq')):'eq';
     h+='<div class="addform"><b>'+(ed?'Edit cost':'Add a cost')+'</b>'
      +'<div class="grid2"><div><label for="exAmt">Amount in rupees</label><input id="exAmt" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" value="'+(ed?(ed.amt/100):'')+'"></div><div><label for="exTime">Time</label><input id="exTime" type="time" value="'+(ed?ed.t.slice(11,16):now.slice(11,16))+'"></div></div>'
      +'<label for="exWhat">What was it for</label><input id="exWhat" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Lunch at Udumalpet, diesel, toll" value="'+esc(ed?ed.what:'')+'">'
-     +'<div class="grid2"><div><label for="exCat">Category</label><select id="exCat">'+CATS.map(c=>'<option value="'+c[0]+'"'+((ed?ed.cat:'food')===c[0]?' selected':'')+'>'+c[1]+'</option>').join('')+'</select></div>'
-     +'<div><label for="exBy">Paid by</label><select id="exBy">'+P.map(p=>'<option value="'+p.id+'"'+(ed&&ed.by===p.id?' selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select></div></div>'
-     +'<div class="lbl2">Shared between</div><div class="chk">'+P.map(p=>'<label class="ck"><input type="checkbox" class="exSp" value="'+p.id+'"'+(sp.indexOf(p.id)>=0?' checked':'')+'> '+esc(p.name)+' ('+(+p.w||1)+')</label>').join('')+'</div>'
+     +'<label for="exCat">Category</label><select id="exCat">'+CATS.map(c=>'<option value="'+c[0]+'"'+((ed?ed.cat:'food')===c[0]?' selected':'')+'>'+c[1]+'</option>').join('')+'</select>'
+     +'<div class="lbl2">Who paid? (choose one)</div><div class="chk">'+P.map((p,i)=>'<label class="ck"><input type="radio" name="exBy" value="'+p.id+'"'+(ed&&ed.by===p.id?' checked':'')+'> '+esc(p.name)+'</label>').join('')+'</div>'
+     +'<div class="lbl2">Shared between</div><div class="chk">'+P.map(p=>'<label class="ck"><input type="checkbox" class="exSp" value="'+p.id+'"'+(sp.indexOf(p.id)>=0?' checked':'')+'> '+esc(p.name)+'</label>').join('')+'</div>'
+     +'<div class="lbl2">How to split</div><div class="chk">'
+     +'<label class="ck"><input type="radio" name="exRat" value="eq"'+(rt==='eq'?' checked':'')+'> '+(P.length===2?'50:50':'Equal shares')+'</label>'
+     +'<label class="ck"><input type="radio" name="exRat" value="head"'+(rt==='head'?' checked':'')+'> By number of people ('+P.map(p=>(+p.w||1)).join(':')+')</label>'
+     +'<label class="ck"><input type="radio" name="exRat" value="pct"'+(rt==='pct'?' checked':'')+'> Custom %</label></div>'
+     +'<div id="exPc" class="grid2" style="'+(rt==='pct'?'':'display:none')+'">'+P.map(p=>'<div><label>'+esc(p.name)+' %</label><input type="number" inputmode="decimal" min="0" max="100" class="exPcIn" data-id="'+p.id+'" value="'+((ed&&ed.rat&&typeof ed.rat==='object'&&ed.rat[p.id]!=null)?ed.rat[p.id]:Math.round(100/P.length))+'"></div>').join('')+'</div>'
      +'<label for="exBy2">Your name</label><input id="exBy2" type="text" maxlength="24" autocomplete="off" value="'+esc((function(){try{return localStorage.getItem('kerala-me')||'';}catch(e){return '';}})())+'">'
      +'<p class="msg" id="jxLoc">'+(ed?'Original location kept.':'Getting your location...')+'</p><p class="msg" id="jxMsg">'+esc(JX.msg)+'</p>'
      +'<div class="row"><button class="btn primary" type="button" data-act="exsave">'+(ed?'Save changes':'Add cost')+'</button><button class="btn" type="button" data-act="jxcancel">Cancel</button></div></div>';
@@ -774,7 +784,7 @@ function jxCostsHtml(live){
   if(cl.length)h+='<div class="jxcats">'+cl.map(c=>'<span class="chip s-idle">'+esc((CATS.find(x=>x[0]===c)||['','Other'])[1])+' '+rupee(S.cats[c])+'</span>').join(' ')+'</div>';
   const ex=kvs('~exp~').sort((a,b)=>a.t<b.t?1:-1);
   if(!ex.length)return h+'<p class="msg">No costs yet. Tap Add a cost after you pay for anything.</p>';
-  h+=ex.map(e=>'<div class="jxi"><span class="jt num">'+esc(e.t.slice(5,10).split('-').reverse().join('/')+' '+e.t.slice(11,16))+'</span><div><span class="chip s-late">'+rupee(e.amt)+'</span> <b>'+esc(e.what)+'</b><div class="msg">'+esc((CATS.find(c=>c[0]===e.cat)||['','Other'])[1])+', paid by '+esc(pname(e.by))+', shared by '+esc((e.split||[]).map(pname).join(', '))+locLink(e)+'</div><button class="link" type="button" data-act="exedit" data-id="'+e.id+'">Edit</button> '+armBtn(e.id,'exdel','Delete')+'</div></div>').join('');
+  h+=ex.map(e=>'<div class="jxi"><span class="jt num">'+esc(e.t.slice(5,10).split('-').reverse().join('/')+' '+e.t.slice(11,16))+'</span><div><span class="chip s-late">'+rupee(e.amt)+'</span> <b>'+esc(e.what)+'</b><div class="msg">'+esc((CATS.find(c=>c[0]===e.cat)||['','Other'])[1])+', paid by '+esc(pname(e.by))+'. Split: '+esc(splitText(e))+locLink(e)+'</div><button class="link" type="button" data-act="exedit" data-id="'+e.id+'">Edit</button> '+armBtn(e.id,'exdel','Delete')+'</div></div>').join('');
   return h;
 }
 function jxSettleHtml(live){
@@ -791,41 +801,64 @@ function jxSummaryText(){
   const S=calcSettle();let t='*Kerala trip costs*\nTotal: '+rupee(S.total)+'\n\n';
   S.P.forEach(p=>{const b=S.bal[p.id];t+=p.name+': paid '+rupee(S.paid[p.id])+', share '+rupee(S.share[p.id])+(b?(b>0?', gets ':', pays ')+rupee(Math.abs(b)):', settled')+'\n';});
   if(S.tr.length){t+='\n*To settle*\n'+S.tr.map(x=>pname(x.from)+' pays '+pname(x.to)+' '+rupee(x.amt)).join('\n')+'\n';}
-  const ex=kvs('~exp~').sort((a,b)=>a.t<b.t?-1:1);if(ex.length)t+='\n*Costs*\n'+ex.map(e=>e.t.slice(8,10)+'/'+e.t.slice(5,7)+' '+e.t.slice(11,16)+' '+e.what+' '+rupee(e.amt)+' (paid by '+pname(e.by)+')').join('\n');
+  const ex=kvs('~exp~').sort((a,b)=>a.t<b.t?-1:1);if(ex.length)t+='\n*Costs*\n'+ex.map(e=>e.t.slice(8,10)+'/'+e.t.slice(5,7)+' '+e.t.slice(11,16)+' '+e.what+' '+rupee(e.amt)+' (paid by '+pname(e.by)+', split '+splitText(e)+')').join('\n');
   return t;
 }
 function jxCsv(){
   const q=s=>'"'+String(s==null?'':s).replace(/"/g,'""')+'"';
   const rows=[['Date','Time','Day','Category','What','Paid by','Amount (Rs)','Shared by','Entered by','Latitude','Longitude']];
-  kvs('~exp~').sort((a,b)=>a.t<b.t?-1:1).forEach(e=>rows.push([e.t.slice(0,10),e.t.slice(11,16),'Day '+(dayOfMin(minOfIso(e.t))+1),e.cat,e.what,pname(e.by),(e.amt/100).toFixed(2),(e.split||[]).map(pname).join(' + '),e.who||'',e.lat==null?'':e.lat,e.lng==null?'':e.lng]));
+  kvs('~exp~').sort((a,b)=>a.t<b.t?-1:1).forEach(e=>rows.push([e.t.slice(0,10),e.t.slice(11,16),'Day '+(dayOfMin(minOfIso(e.t))+1),e.cat,e.what,pname(e.by),(e.amt/100).toFixed(2),splitText(e),e.who||'',e.lat==null?'':e.lat,e.lng==null?'':e.lng]));
   return rows.map(r=>r.map(q).join(',')).join('\n');
+}
+function placeSearch(q,bias,cb){
+  const u='https://photon.komoot.io/api/?limit=7&lang=en&bbox=74.0,7.8,78.8,13.6&lat='+bias[0]+'&lon='+bias[1]+'&q='+encodeURIComponent(q.trim());
+  fetch(u).then(x=>x.json()).then(j=>{cb(null,(j.features||[]).map(f=>{const p=f.properties||{},g=f.geometry&&f.geometry.coordinates;if(!g)return null;
+    const name=p.name||p.street||p.city||'Place';const sub=[p.name&&p.street?p.street:null,p.district||p.locality,p.city||p.town||p.village||p.county,p.state].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i&&v!==name).join(', ');
+    return {name,sub,lat:+g[1].toFixed(6),lng:+g[0].toFixed(6)};}).filter(Boolean));}).catch(()=>cb(true,[]));
+}
+function jxSearch(){
+  const q=(document.getElementById('lgQ')||{}).value||'',seq=JX.seq=(JX.seq||0)+1,box=document.getElementById('lgRes');if(!box)return;
+  const c=parseCoords(q);
+  const show=(res,msg)=>{JX.res=res;box.innerHTML=res.map((r,i)=>'<button type="button" class="resbtn" data-act="lgpick" data-i="'+i+'"><b>'+esc(r.name)+'</b><span>'+esc(r.sub||'')+'</span></button>').join('')+(msg?'<div class="msg">'+esc(msg)+'</div>':'');};
+  if(c){show([{name:'Use these coordinates',sub:c.lat.toFixed(5)+', '+c.lng.toFixed(5),lat:c.lat,lng:c.lng}]);return;}
+  if(q.trim().length<3){show([]);return;}
+  box.innerHTML='<div class="msg">Searching near you...</div>';
+  const bias=JX.gps?[JX.gps.lat,JX.gps.lng]:(JX.loc?[JX.loc.lat,JX.loc.lng]:DAYS[selDay].stops[0].ll);
+  placeSearch(q,bias,(err,res)=>{if(seq!==JX.seq)return;show(res,err?'Place search needs internet. Type the name in the title box instead.':(res.length?'':'No match. Try the town name too.'));});
 }
 function jxRemember(name){try{if(name)localStorage.setItem('kerala-me',name);}catch(e){}}
 function jxClick(a,t){
-  if(a==='jxgo'){JX.tab=t.dataset.t;JX.form=t.dataset.t==='j'?'log':t.dataset.t==='c'?'exp':null;JX.edit=null;JX.msg='';renderJournal(true);const el=document.getElementById('journal');if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'});return true;}
+  if(a==='jxgo'){JX.pick=null;JX.tab=t.dataset.t;JX.form=t.dataset.t==='j'?'log':t.dataset.t==='c'?'exp':null;JX.edit=null;JX.msg='';renderJournal(true);const el=document.getElementById('journal');if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'});return true;}
   if(a==='jxtab'){JX.tab=t.dataset.t;JX.form=null;JX.edit=null;JX.msg='';renderJournal(true);return true;}
-  if(a==='jxnew'){JX.form=t.dataset.f;JX.edit=null;JX.msg='';renderJournal(true);return true;}
+  if(a==='jxnew'){JX.pick=null;JX.form=t.dataset.f;JX.edit=null;JX.msg='';renderJournal(true);return true;}
   if(a==='jxcancel'){JX.form=null;JX.edit=null;JX.msg='';renderJournal(true);return true;}
+  if(a==='lgpick'){const r=JX.res[+t.dataset.i];if(!r)return true;JX.pick=r;JX.loc={lat:r.lat,lng:r.lng,acc:0};JX.res=[];
+    const tt=document.getElementById('lgTitle');if(tt&&(!tt.value.trim()||tt.dataset.auto==='1')){tt.value=r.name;tt.dataset.auto='1';}
+    document.getElementById('lgRes').innerHTML='';const pk=document.getElementById('lgPicked');pk.style.display='';pk.innerHTML='<b>'+esc(r.name)+'</b><div class="msg">'+esc(r.sub||'')+'</div>';
+    const l=document.getElementById('jxLoc');if(l)l.textContent='Location set from the place you picked.';return true;}
   if(a==='lgsave'){
     const title=document.getElementById('lgTitle').value.trim(),tm=document.getElementById('lgTime').value;
     if(!title){JX.msg='Add a place or title.';document.getElementById('jxMsg').textContent=JX.msg;return true;}
     const by=document.getElementById('lgBy').value.trim();jxRemember(by);
     const iso=nowIsoLocal().slice(0,10)+'T'+(/^\d\d:\d\d$/.test(tm)?tm:nowIsoLocal().slice(11,16));
     const id=newId(),loc=JX.loc||{};
-    putKV('~log~'+id,{id,t:iso,type:document.getElementById('lgType').value,title,note:document.getElementById('lgNote').value.trim(),rep:document.getElementById('lgRep').value||null,by,lat:loc.lat==null?null:loc.lat,lng:loc.lng==null?null:loc.lng});
+    putKV('~log~'+id,{id,t:iso,type:document.getElementById('lgType').value,title,place:JX.pick?(JX.pick.name+(JX.pick.sub?', '+JX.pick.sub:'')):null,note:document.getElementById('lgNote').value.trim(),rep:document.getElementById('lgRep').value||null,by,lat:loc.lat==null?null:loc.lat,lng:loc.lng==null?null:loc.lng});
     JX.form=null;JX.msg='';renderJournal(true);return true;}
   if(a==='lgdel'){const id=t.dataset.id;if(JX.arm!==id){JX.arm=id;clearTimeout(JX.t);JX.t=setTimeout(()=>{JX.arm=null;renderJournal(true);},4000);renderJournal(true);return true;}
     JX.arm=null;putKV('~log~'+id,null);renderJournal(true);return true;}
   if(a==='exsave'){
     const amt=Math.round(parseFloat(document.getElementById('exAmt').value)*100),what=document.getElementById('exWhat').value.trim(),tm=document.getElementById('exTime').value;
     const sp=Array.prototype.slice.call(document.querySelectorAll('.exSp:checked')).map(x=>x.value);
+    const byEl=document.querySelector('input[name=exBy]:checked'),ratEl=document.querySelector('input[name=exRat]:checked');
     const say=m=>{JX.msg=m;document.getElementById('jxMsg').textContent=m;};
-    if(!(amt>0))return say('Enter the amount.'),true;if(!what)return say('Say what it was for.'),true;if(!sp.length)return say('Choose who shares this cost.'),true;
+    if(!(amt>0))return say('Enter the amount.'),true;if(!what)return say('Say what it was for.'),true;if(!byEl)return say('Choose who paid.'),true;if(!sp.length)return say('Choose who shares this cost.'),true;
+    let rat=null;if(ratEl&&ratEl.value==='head')rat='head';else if(ratEl&&ratEl.value==='pct'){rat={};let tot=0;document.querySelectorAll('.exPcIn').forEach(i=>{if(sp.indexOf(i.dataset.id)>=0){rat[i.dataset.id]=Math.max(0,+i.value||0);tot+=rat[i.dataset.id];}});if(tot<=0)return say('Enter the percentages.'),true;}
+    try{localStorage.setItem('kerala-lastpay',byEl.value);}catch(x){}
     const by2=document.getElementById('exBy2').value.trim();jxRemember(by2);
     const ed=JX.edit?kvs('~exp~').find(e=>e.id===JX.edit):null;
     const iso=(ed?ed.t.slice(0,10):nowIsoLocal().slice(0,10))+'T'+(/^\d\d:\d\d$/.test(tm)?tm:nowIsoLocal().slice(11,16));
     const loc=ed?{lat:ed.lat,lng:ed.lng}:(JX.loc||{});const id=ed?ed.id:newId();
-    putKV('~exp~'+id,{id,amt,what,cat:document.getElementById('exCat').value,by:document.getElementById('exBy').value,split:sp,t:iso,who:by2,lat:loc.lat==null?null:loc.lat,lng:loc.lng==null?null:loc.lng});
+    putKV('~exp~'+id,{id,amt,what,cat:document.getElementById('exCat').value,by:byEl.value,split:sp,rat,t:iso,who:by2,lat:loc.lat==null?null:loc.lat,lng:loc.lng==null?null:loc.lng});
     JX.form=null;JX.edit=null;JX.msg='';renderJournal(true);return true;}
   if(a==='exedit'){JX.tab='c';JX.form='exp';JX.edit=t.dataset.id;JX.msg='';renderJournal(true);return true;}
   if(a==='exdel'){const id=t.dataset.id;if(JX.arm!==id){JX.arm=id;clearTimeout(JX.t);JX.t=setTimeout(()=>{JX.arm=null;renderJournal(true);},4000);renderJournal(true);return true;}
@@ -1559,8 +1592,9 @@ document.addEventListener('click',e=>{
   }
   else if(a==='reset1'){const b=document.getElementById('reset1');if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Tap again to clear all';document.getElementById('resetMsg').textContent='This removes every logged time on this phone.';}else{const now=Date.now();Object.keys(state.checks).filter(id=>id[0]!=='~').forEach(id=>{state.checks[id]={id,s:'cleared',a:null,n:'',u:now};pushRemote(id,state.checks[id]);});state.pos=null;state.trail=[];state.drift={};GPS.dwell={};saveLocal();b.dataset.arm='0';b.textContent='Clear all check-ins';document.getElementById('resetMsg').textContent='Cleared.';renderAll();}}
 });
-document.addEventListener('input',e=>{if(e.target&&e.target.id==='addQ'){clearTimeout(ADD.t2);ADD.q=e.target.value;ADD.t2=setTimeout(addSearchNow,400);}});
-document.addEventListener('change',e=>{if(e.target&&e.target.id==='addAfter'){addDefaultTime();return;}
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='lgQ'){clearTimeout(JX.t2);JX.t2=setTimeout(jxSearch,400);return;}
+  if(e.target&&e.target.id==='addQ'){clearTimeout(ADD.t2);ADD.q=e.target.value;ADD.t2=setTimeout(addSearchNow,400);}});
+document.addEventListener('change',e=>{if(e.target&&e.target.name==='exRat'){const b=document.getElementById('exPc');if(b)b.style.display=e.target.value==='pct'?'':'none';return;}if(e.target&&e.target.id==='addAfter'){addDefaultTime();return;}
   const t=e.target;if(!t.dataset||!t.dataset.id)return;
   if(t.classList.contains('actual')&&t.value){const s=STOPS[t.dataset.id];setCheck(s.id,{s:'done',a:isoOf(s.day===undefined?0:DAYS[s.day].t0+hhmm(t.value))});}
   else if(t.classList.contains('note')){setCheck(t.dataset.id,{n:t.value.slice(0,200)});}
