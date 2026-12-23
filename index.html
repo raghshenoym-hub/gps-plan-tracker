@@ -673,12 +673,13 @@ const newId=()=>'x'+Date.now().toString(36)+Math.floor(Math.random()*1296).toStr
 const gmap=(la,ln)=>'https://www.google.com/maps?q='+la+','+ln;
 function dayOfMin(m){return Math.max(0,Math.min(8,Math.floor((m-dayStart(0))/1440)));}
 function nowIsoLocal(){return isoOf(nowMin());}
+function hereBg(g){reverseGeo(g.lat,g.lng,r=>{if(!r||!JX.gps||JX.gps!==g)return;JX.here=r;const e=document.getElementById('jxLoc');if(e&&!JX.pick)e.textContent='Location captured near '+r.name+(r.sub?', '+r.sub:'');});}
 function getLoc(){
-  JX.loc=null;JX.gps=null;const setTxt=t=>{const e=document.getElementById('jxLoc');if(e&&!JX.pick)e.textContent=t;};
-  if(typeof GPS!=='undefined'&&GPS.fix&&Date.now()-GPS.fix.t<120000){JX.gps=JX.loc={lat:GPS.fix.lat,lng:GPS.fix.lng,acc:GPS.fix.acc};setTxt('Location captured, within '+Math.round(GPS.fix.acc)+' m');return;}
+  JX.loc=null;JX.gps=null;JX.here=null;const setTxt=t=>{const e=document.getElementById('jxLoc');if(e&&!JX.pick)e.textContent=t;};
+  if(typeof GPS!=='undefined'&&GPS.fix&&Date.now()-GPS.fix.t<120000){JX.gps=JX.loc={lat:GPS.fix.lat,lng:GPS.fix.lng,acc:GPS.fix.acc};setTxt('Location captured, within '+Math.round(GPS.fix.acc)+' m');hereBg(JX.gps);return;}
   if(!navigator.geolocation||(window.claude&&window.claude.use)){setTxt('No location on this device. You can still save.');return;}
   setTxt('Getting your location...');
-  navigator.geolocation.getCurrentPosition(p=>{const g={lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:p.coords.accuracy};JX.gps=g;if(!JX.pick)JX.loc=g;setTxt('Location captured, within '+Math.round(p.coords.accuracy)+' m');},
+  navigator.geolocation.getCurrentPosition(p=>{const g={lat:+p.coords.latitude.toFixed(6),lng:+p.coords.longitude.toFixed(6),acc:p.coords.accuracy};JX.gps=g;if(!JX.pick)JX.loc=g;setTxt('Location captured, within '+Math.round(p.coords.accuracy)+' m');hereBg(g);},
     ()=>setTxt('Location not available. Allow location for this page to attach it. You can still save.'),{enableHighAccuracy:true,timeout:9000,maximumAge:60000});
 }
 const ew=(e,id)=>e.rat==='head'?pw(id):(e.rat&&typeof e.rat==='object'?(+e.rat[id]||0):1);
@@ -815,7 +816,30 @@ function placeSearch(q,bias,cb){
     if(res.length)fin(null,res);else nom();
   }).catch(nom);
 }
-function psBox(pre,label){return '<label for="'+pre+'Q">'+label+'</label><input id="'+pre+'Q" type="search" autocomplete="off" autocapitalize="off" placeholder="Start typing, map suggestions appear below"><div class="addres" id="'+pre+'Res"></div><p class="msg" id="'+pre+'Msg"></p><div class="picked" id="'+pre+'Picked" style="display:none"></div>';}
+function reverseGeo(lat,lng,cb){
+  const ph=()=>fetch('https://photon.komoot.io/reverse?lang=en&lat='+lat+'&lon='+lng).then(r=>{if(!r.ok)throw 0;return r.json();}).then(j=>{const f=(j.features||[])[0];if(!f)throw 0;const p=f.properties||{};
+    const parts=[p.locality||p.district||p.name,p.city||p.county,p.state].filter(Boolean).filter((v,i,x)=>x.indexOf(v)===i);cb({name:parts[0]||'Current location',sub:parts.slice(1).join(', ')});}).catch(()=>cb(null));
+  fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&addressdetails=1&lat='+lat+'&lon='+lng).then(r=>{if(!r.ok)throw 0;return r.json();}).then(j=>{const a=j.address||{};
+    const loc=a.suburb||a.neighbourhood||a.hamlet||a.village||a.town||a.city_district||a.city||a.county||'';const city=a.city||a.town||a.village||'';const dist=a.state_district||a.county||'';
+    const parts=[loc,city,dist,a.state].filter(Boolean).filter((v,i,x)=>x.indexOf(v)===i);if(!parts.length)throw 0;cb({name:parts[0],sub:parts.slice(1).join(', ')});}).catch(ph);
+}
+function hereStr(){const o=JX.pick||JX.here;return o?(o.name+(o.sub?', '+o.sub:'')):null;}
+function applyPick(pre,r){
+  JX.pick=r;JX.loc={lat:r.lat,lng:r.lng,acc:r.acc||0};JX.res=[];
+  const tt=document.getElementById(pre==='lg'?'lgTitle':'exWhat');if(tt&&(!tt.value.trim()||tt.dataset.auto==='1')){tt.value=r.here?('At '+r.name):r.name;tt.dataset.auto='1';}
+  const rs=document.getElementById(pre+'Res');if(rs)rs.innerHTML='';const ms=document.getElementById(pre+'Msg');if(ms)ms.textContent='';
+  const pk=document.getElementById(pre+'Picked');if(pk){pk.style.display='';pk.innerHTML='<b>'+esc(r.name)+'</b><div class="msg">'+esc(r.sub||'')+(r.here?' (your current location)':'')+'</div>';}
+  const l=document.getElementById('jxLoc');if(l)l.textContent=r.here?'Location set to where you are now.':'Location set from the place you picked.';
+}
+function useHere(pre){
+  const ms=document.getElementById(pre+'Msg');const say=m=>{if(ms)ms.textContent=m;};
+  const go=(la,ln,acc)=>{say('Finding the town or locality...');reverseGeo(la,ln,r=>{applyPick(pre,{name:r?r.name:'Current location',sub:r?r.sub:la.toFixed(5)+', '+ln.toFixed(5),lat:la,lng:ln,acc,here:true});if(!r)say('Could not name the place. Saved with coordinates.');});};
+  if(typeof GPS!=='undefined'&&GPS.fix&&Date.now()-GPS.fix.t<60000){go(GPS.fix.lat,GPS.fix.lng,GPS.fix.acc);return;}
+  if(!navigator.geolocation||(window.claude&&window.claude.use)){say('This device cannot give your location here.');return;}
+  say('Getting your location...');
+  navigator.geolocation.getCurrentPosition(p=>go(+p.coords.latitude.toFixed(6),+p.coords.longitude.toFixed(6),p.coords.accuracy),()=>say('Location is blocked. Allow location for this page, then tap again.'),{enableHighAccuracy:true,timeout:10000,maximumAge:30000});
+}
+function psBox(pre,label){return '<label for="'+pre+'Q">'+label+'</label><button class="btn small" type="button" data-act="psnow" data-p="'+pre+'" style="margin:0 0 8px">Use my current location</button><input id="'+pre+'Q" type="search" autocomplete="off" autocapitalize="off" placeholder="Start typing, map suggestions appear below"><div class="addres" id="'+pre+'Res"></div><p class="msg" id="'+pre+'Msg"></p><div class="picked" id="'+pre+'Picked" style="display:none"></div>';}
 function jxSearch(pre){
   const q=(document.getElementById(pre+'Q')||{}).value||'',seq=JX.seq=(JX.seq||0)+1,box=document.getElementById(pre+'Res'),msg=document.getElementById(pre+'Msg');if(!box)return;
   const c=parseCoords(q);
@@ -832,17 +856,15 @@ function jxClick(a,t){
   if(a==='jxtab'){JX.tab=t.dataset.t;JX.form=null;JX.edit=null;JX.msg='';renderJournal(true);return true;}
   if(a==='jxnew'){JX.pick=null;JX.form=t.dataset.f;JX.edit=null;JX.msg='';renderJournal(true);return true;}
   if(a==='jxcancel'){JX.form=null;JX.edit=null;JX.msg='';renderJournal(true);return true;}
-  if(a==='pspick'){const pre=t.dataset.p,r=JX.res[+t.dataset.i];if(!r)return true;JX.pick=r;JX.loc={lat:r.lat,lng:r.lng,acc:0};JX.res=[];
-    const tt=document.getElementById(pre==='lg'?'lgTitle':'exWhat');if(tt&&(!tt.value.trim()||tt.dataset.auto==='1')){tt.value=r.name;tt.dataset.auto='1';}
-    document.getElementById(pre+'Res').innerHTML='';document.getElementById(pre+'Msg').textContent='';const pk=document.getElementById(pre+'Picked');pk.style.display='';pk.innerHTML='<b>'+esc(r.name)+'</b><div class="msg">'+esc(r.sub||'')+'</div>';
-    const l=document.getElementById('jxLoc');if(l)l.textContent='Location set from the place you picked.';return true;}
+  if(a==='pspick'){const r=JX.res[+t.dataset.i];if(r)applyPick(t.dataset.p,r);return true;}
+  if(a==='psnow'){useHere(t.dataset.p);return true;}
   if(a==='lgsave'){
     const title=document.getElementById('lgTitle').value.trim(),tm=document.getElementById('lgTime').value;
     if(!title){JX.msg='Add a place or title.';document.getElementById('jxMsg').textContent=JX.msg;return true;}
     const by=document.getElementById('lgBy').value.trim();jxRemember(by);
     const iso=nowIsoLocal().slice(0,10)+'T'+(/^\d\d:\d\d$/.test(tm)?tm:nowIsoLocal().slice(11,16));
     const id=newId(),loc=JX.loc||{};
-    putKV('~log~'+id,{id,t:iso,type:document.getElementById('lgType').value,title,place:JX.pick?(JX.pick.name+(JX.pick.sub?', '+JX.pick.sub:'')):null,note:document.getElementById('lgNote').value.trim(),rep:document.getElementById('lgRep').value||null,by,lat:loc.lat==null?null:loc.lat,lng:loc.lng==null?null:loc.lng});
+    putKV('~log~'+id,{id,t:iso,type:document.getElementById('lgType').value,title,place:hereStr(),note:document.getElementById('lgNote').value.trim(),rep:document.getElementById('lgRep').value||null,by,lat:loc.lat==null?null:loc.lat,lng:loc.lng==null?null:loc.lng});
     JX.form=null;JX.msg='';renderJournal(true);return true;}
   if(a==='lgdel'){const id=t.dataset.id;if(JX.arm!==id){JX.arm=id;clearTimeout(JX.t);JX.t=setTimeout(()=>{JX.arm=null;renderJournal(true);},4000);renderJournal(true);return true;}
     JX.arm=null;putKV('~log~'+id,null);renderJournal(true);return true;}
@@ -858,7 +880,7 @@ function jxClick(a,t){
     const ed=JX.edit?kvs('~exp~').find(e=>e.id===JX.edit):null;
     const iso=(ed?ed.t.slice(0,10):nowIsoLocal().slice(0,10))+'T'+(/^\d\d:\d\d$/.test(tm)?tm:nowIsoLocal().slice(11,16));
     const loc=(JX.pick||!ed)?(JX.loc||{}):{lat:ed.lat,lng:ed.lng};const id=ed?ed.id:newId();
-    putKV('~exp~'+id,{id,amt,what,cat:document.getElementById('exCat').value,by:byEl.value,split:sp,rat,t:iso,who:by2,place:JX.pick?(JX.pick.name+(JX.pick.sub?', '+JX.pick.sub:'')):((ed&&ed.place)||null),lat:loc.lat==null?null:loc.lat,lng:loc.lng==null?null:loc.lng});
+    putKV('~exp~'+id,{id,amt,what,cat:document.getElementById('exCat').value,by:byEl.value,split:sp,rat,t:iso,who:by2,place:(JX.pick?hereStr():(ed?ed.place:hereStr()))||null,lat:loc.lat==null?null:loc.lat,lng:loc.lng==null?null:loc.lng});
     JX.form=null;JX.edit=null;JX.msg='';renderJournal(true);return true;}
   if(a==='exedit'){JX.pick=null;JX.tab='c';JX.form='exp';JX.edit=t.dataset.id;JX.msg='';renderJournal(true);return true;}
   if(a==='exdel'){const id=t.dataset.id;if(JX.arm!==id){JX.arm=id;clearTimeout(JX.t);JX.t=setTimeout(()=>{JX.arm=null;renderJournal(true);},4000);renderJournal(true);return true;}
