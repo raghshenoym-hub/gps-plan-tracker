@@ -223,7 +223,7 @@ li.row.opt .nm::after{content:"optional";margin-left:8px;font:600 11px var(--f-b
 </style>
     <section class="card tl-card" style="margin-top:0">
       <div class="tl-head" id="tlhead"></div>
-      <div id="routebox"></div>
+      <div id="routebox"></div><div id="fuelbox" class="fuelbox"></div>
       <div class="cols"><div>Expected plan</div><div>Actual</div></div>
       <ol class="rows" id="rows"></ol>
       <div id="addbox"></div>
@@ -325,11 +325,24 @@ footer{margin-top:20px;font-size:13px;color:var(--mut)}
 .addform .chk{display:flex;flex-wrap:wrap;gap:8px}.addform .ck{display:flex;align-items:center;gap:6px;margin:0;font-weight:500;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px}
 .addform .ck input{width:auto;min-height:0}.addform .lbl2{margin:10px 0 4px;font-size:13px;font-weight:600}
 .pp{margin:6px 0}
+
+.fuelbox{margin:10px 0;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.fuelbox p{margin:6px 0}
+.fuelbox .fbar{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin:8px 0 4px}
+.fuelbox .fbar i{display:block;height:100%;background:var(--ok)}
+.fuelbox .fbar i.low{background:var(--late)}.fuelbox .fbar i.crit{background:var(--behind)}
+.fuelbox .fst{display:flex;gap:8px;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.fuelbox .fst .nm{min-width:0}.fuelbox .fst .nm b{display:block;font-size:14.5px}
+.fuelbox .fst .acts{display:flex;gap:6px;flex:none}
+.fuelbox .rec{border:1.5px solid var(--ok);border-radius:10px;padding:9px 10px;margin:8px 0;background:color-mix(in srgb,var(--ok) 8%,var(--card))}
+.fuelbox .lv{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.fuelbox input{min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);width:100%}
+.map .fdot{fill:#e67e22;stroke:#fff;stroke-width:1.2}.map .fdot.rec{fill:var(--ok);stroke-width:2}
 </style>
   <section class="card data" id="data">
     <h3>Trip data</h3>
     <p class="msg" style="margin:4px 0 0">Every check-in is saved on this phone straight away and shared with other phones that open this page while there is signal. If two phones log the same stop, the later entry wins.</p>
-    <div class="syncbox" id="syncbox"></div>
+    <div class="syncbox" id="syncbox"></div><div class="syncbox" id="gkbox"></div>
     <details>
       <summary>Back up or move data</summary>
       <label class="msg" for="exportBox">Copy this text as a backup:</label>
@@ -621,7 +634,7 @@ function renderAddBox(){
       h+='<div class="grid2"><div><label for="addType">Type</label><select id="addType"><option value="eat">Eat</option><option value="see">See</option><option value="break">Break</option><option value="stay">Stay</option></select></div>';
       h+='<div><label for="addDur">Minutes there</label><input id="addDur" type="number" inputmode="numeric" min="5" max="600" step="5" value="30"></div></div>';
       h+='<label for="addAfter">Comes after</label><select id="addAfter">'+d.stops.map(s=>'<option value="'+s.id+'"'+(s===last?' selected':'')+'>'+esc(s.t+' '+s.name)+'</option>').join('')+'</select>';
-      h+='<label for="addT">Planned arrival time</label><input id="addT" type="time" value="">';
+      h+=dateField('addDate',tripDate(isoOf(dayStart(selDay))))+'<label for="addT">Planned arrival time</label><input id="addT" type="time" value="">';
     }
     h+='<p class="msg" id="addMsg">'+esc(ADD.msg||'')+'</p>';
     h+='<div class="row"><button class="btn primary" type="button" data-act="addsave"'+(ADD.pick?'':' disabled')+'>Add to plan</button><button class="btn" type="button" data-act="addcancel">Cancel</button></div></div>';
@@ -673,6 +686,12 @@ const newId=()=>'x'+Date.now().toString(36)+Math.floor(Math.random()*1296).toStr
 const gmap=(la,ln)=>'https://www.google.com/maps?q='+la+','+ln;
 function dayOfMin(m){return Math.max(0,Math.min(8,Math.floor((m-dayStart(0))/1440)));}
 function nowIsoLocal(){return isoOf(nowMin());}
+function tripD0(){return isoOf(dayStart(0)).slice(0,10);}
+function tripD1(){return isoOf(dayStart(8)).slice(0,10);}
+function tripDate(iso){const d=String(iso).slice(0,10),a=tripD0(),b=tripD1();return d<a?a:(d>b?b:d);}
+function dateField(id,val){return '<label for="'+id+'">Date</label><input id="'+id+'" type="date" min="'+tripD0()+'" max="'+tripD1()+'" value="'+val+'">';}
+function pickDate(id,fb){const v=(document.getElementById(id)||{}).value;return /^\d{4}-\d\d-\d\d$/.test(v||'')?tripDate(v):fb;}
+
 function hereBg(g){reverseGeo(g.lat,g.lng,r=>{if(!r||!JX.gps||JX.gps!==g)return;JX.here=r;const e=document.getElementById('jxLoc');if(e&&!JX.pick)e.textContent='Location captured near '+r.name+(r.sub?', '+r.sub:'');});}
 function getLoc(){
   JX.loc=null;JX.gps=null;JX.here=null;const setTxt=t=>{const e=document.getElementById('jxLoc');if(e&&!JX.pick)e.textContent=t;};
@@ -727,7 +746,7 @@ function jxJournalHtml(live){
     const d=DAYS[selDay],now=nowIsoLocal();
     h+='<div class="addform"><b>Log something</b>'
      +'<div class="grid2"><div><label for="lgType">What happened</label><select id="lgType">'+LOGTYPES.map(t=>'<option value="'+t[0]+'">'+t[1]+'</option>').join('')+'</select></div><div><label for="lgTime">Time</label><input id="lgTime" type="time" value="'+now.slice(11,16)+'"></div></div>'
-     +psBox('lg','Search the place on the map')+'<label for="lgTitle">Title shown in the journal</label><input id="lgTitle" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Lunch at Hotel Saravana">'
+     +dateField('lgDate',tripDate(now))+psBox('lg','Search the place on the map')+'<label for="lgTitle">Title shown in the journal</label><input id="lgTitle" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Lunch at Hotel Saravana">'
      +'<label for="lgNote">Note (optional)</label><input id="lgNote" type="text" maxlength="200" autocomplete="off" placeholder="Why we changed, how it was, what we paid">'
      +'<label for="lgRep">This replaces a planned stop (optional)</label><select id="lgRep"><option value="">Nothing, just a log</option>'+d.stops.map(s=>'<option value="'+s.id+'">'+esc(s.t+' '+s.name)+'</option>').join('')+'</select>'
      +'<label for="lgBy">Your name</label><input id="lgBy" type="text" maxlength="24" autocomplete="off" value="'+esc((function(){try{return localStorage.getItem('kerala-me')||'';}catch(e){return '';}})())+'">'
@@ -758,7 +777,7 @@ function jxCostsHtml(live){
     const sp=ed?ed.split:P.map(p=>p.id);const rt=ed?(ed.rat==='head'?'head':(ed.rat&&typeof ed.rat==='object'?'pct':'eq')):'eq';
     h+='<div class="addform"><b>'+(ed?'Edit cost':'Add a cost')+'</b>'
      +'<div class="grid2"><div><label for="exAmt">Amount in rupees</label><input id="exAmt" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" value="'+(ed?(ed.amt/100):'')+'"></div><div><label for="exTime">Time</label><input id="exTime" type="time" value="'+(ed?ed.t.slice(11,16):now.slice(11,16))+'"></div></div>'
-     +psBox('ex','Where was this? Search the place (optional)')+'<label for="exWhat">What was it for</label><input id="exWhat" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Lunch at Udumalpet, diesel, toll" value="'+esc(ed?ed.what:'')+'">'
+     +dateField('exDate',ed?ed.t.slice(0,10):tripDate(now))+psBox('ex','Where was this? Search the place (optional)')+'<label for="exWhat">What was it for</label><input id="exWhat" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Lunch at Udumalpet, diesel, toll" value="'+esc(ed?ed.what:'')+'">'
      +'<label for="exCat">Category</label><select id="exCat">'+CATS.map(c=>'<option value="'+c[0]+'"'+((ed?ed.cat:'food')===c[0]?' selected':'')+'>'+c[1]+'</option>').join('')+'</select>'
      +'<div class="lbl2">Who paid? (choose one)</div><div class="chk">'+P.map((p,i)=>'<label class="ck"><input type="radio" name="exBy" value="'+p.id+'"'+(ed&&ed.by===p.id?' checked':'')+'> '+esc(p.name)+'</label>').join('')+'</div>'
      +'<div class="lbl2">Shared between</div><div class="chk">'+P.map(p=>'<label class="ck"><input type="checkbox" class="exSp" value="'+p.id+'"'+(sp.indexOf(p.id)>=0?' checked':'')+'> '+esc(p.name)+'</label>').join('')+'</div>'
@@ -802,26 +821,57 @@ function jxCsv(){
   kvs('~exp~').sort((a,b)=>a.t<b.t?-1:1).forEach(e=>rows.push([e.t.slice(0,10),e.t.slice(11,16),'Day '+(dayOfMin(minOfIso(e.t))+1),e.cat,e.what,pname(e.by),(e.amt/100).toFixed(2),splitText(e),e.who||'',e.lat==null?'':e.lat,e.lng==null?'':e.lng]));
   return rows.map(r=>r.map(q).join(',')).join('\n');
 }
-function placeSearch(q,bias,cb){
-  const enc=encodeURIComponent(q.trim());let done=false;
-  const fin=(e,r)=>{if(done)return;done=true;cb(e,r);};
-  const nom=()=>{const la=bias[0],lo=bias[1];
-    fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=7&countrycodes=in&viewbox='+(lo-0.7)+','+(la+0.7)+','+(lo+0.7)+','+(la-0.7)+'&q='+enc).then(r=>{if(!r.ok)throw 0;return r.json();}).then(j=>{
-      fin(null,(j||[]).map(r=>{const parts=String(r.display_name||'').split(',').map(x=>x.trim());return {name:r.name||parts[0]||'Place',sub:parts.slice(1,4).join(', '),lat:+(+r.lat).toFixed(6),lng:+(+r.lon).toFixed(6)};}));
-    }).catch(()=>fin(true,[]));};
-  fetch('https://photon.komoot.io/api/?limit=7&lang=en&bbox=74.0,7.8,78.8,13.6&lat='+bias[0]+'&lon='+bias[1]+'&q='+enc).then(r=>{if(!r.ok)throw 0;return r.json();}).then(j=>{
-    const res=(j.features||[]).map(f=>{const p=f.properties||{},g=f.geometry&&f.geometry.coordinates;if(!g)return null;
-      const name=p.name||p.street||p.city||'Place';const sub=[p.name&&p.street?p.street:null,p.district||p.locality,p.city||p.town||p.village||p.county,p.state].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i&&v!==name).join(', ');
-      return {name,sub,lat:+g[1].toFixed(6),lng:+g[0].toFixed(6)};}).filter(Boolean);
-    if(res.length)fin(null,res);else nom();
-  }).catch(nom);
+function gkey(){const c=state.checks['~cfg~gkey'];let k=c&&c.v?c.v:'';if(!k){try{k=localStorage.getItem('kerala-gkey')||'';}catch(e){}}return String(k||'').trim();}
+const GS={tok:null};
+function gtok(){return GS.tok||(GS.tok=Math.random().toString(36).slice(2)+Date.now().toString(36));}
+function googleSearch(q,bias,cb){
+  fetch('https://places.googleapis.com/v1/places:autocomplete',{method:'POST',headers:{'Content-Type':'application/json','X-Goog-Api-Key':gkey()},body:JSON.stringify({input:q,languageCode:'en',includedRegionCodes:['in'],sessionToken:gtok(),locationBias:{circle:{center:{latitude:bias[0],longitude:bias[1]},radius:50000}}})})
+  .then(r=>{if(!r.ok)throw 0;return r.json();}).then(j=>{
+    const res=(j.suggestions||[]).filter(s=>s.placePrediction).map(s=>{const p=s.placePrediction,sf=p.structuredFormat||{};return {name:(sf.mainText&&sf.mainText.text)||(p.text&&p.text.text)||'Place',sub:(sf.secondaryText&&sf.secondaryText.text)||'',pid:p.placeId,g:1};});
+    cb(null,res);}).catch(()=>cb(true,[]));
 }
-function reverseGeo(lat,lng,cb){
+function resolveLL(r,cb){
+  if(r.lat!=null||!r.pid){cb(r);return;}
+  fetch('https://places.googleapis.com/v1/places/'+encodeURIComponent(r.pid)+'?sessionToken='+gtok(),{headers:{'X-Goog-Api-Key':gkey(),'X-Goog-FieldMask':'location'}}).then(x=>{if(!x.ok)throw 0;return x.json();}).then(j=>{GS.tok=null;const l=j.location;if(!l)throw 0;r.lat=+(+l.latitude).toFixed(6);r.lng=+(+l.longitude).toFixed(6);cb(r);}).catch(()=>cb(null));
+}
+function photonQ(q,bias,wide){
+  const u='https://photon.komoot.io/api/?limit=8&lang=en&bbox='+(wide?'68,6,98,36':'74.0,7.8,78.8,13.6')+'&lat='+bias[0]+'&lon='+bias[1]+'&q='+encodeURIComponent(q.trim());
+  return fetch(u).then(r=>{if(!r.ok)throw 0;return r.json();}).then(j=>(j.features||[]).map(f=>{const p=f.properties||{},g=f.geometry&&f.geometry.coordinates;if(!g)return null;
+    const name=p.name||p.street||p.city||'Place';const sub=[p.name&&p.street?p.street:null,p.district||p.locality,p.city||p.town||p.village||p.county,p.state].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i&&v!==name).join(', ');
+    return {name,sub,lat:+g[1].toFixed(6),lng:+g[0].toFixed(6)};}).filter(Boolean));
+}
+function nomQ(q,bias){
+  const la=bias[0],lo=bias[1];
+  return fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&countrycodes=in&viewbox='+(lo-0.9)+','+(la+0.9)+','+(lo+0.9)+','+(la-0.9)+'&q='+encodeURIComponent(q.trim())).then(r=>{if(!r.ok)throw 0;return r.json();}).then(j=>(j||[]).map(r=>{const parts=String(r.display_name||'').split(',').map(x=>x.trim());return {name:r.name||parts[0]||'Place',sub:parts.slice(1,4).join(', '),lat:+(+r.lat).toFixed(6),lng:+(+r.lon).toFixed(6)};}));
+}
+function osmSearch(q,bias,cb){
+  let fails=0;const safe=p=>p.catch(()=>{fails++;return [];});
+  Promise.all([safe(photonQ(q,bias,false)),safe(nomQ(q,bias))]).then(ls=>{
+    const out=[];ls.forEach(l=>l.forEach(r=>{if(!out.some(o=>Math.abs(o.lat-r.lat)<0.002&&Math.abs(o.lng-r.lng)<0.002))out.push(r);}));
+    if(out.length||fails>=2){cb(!out.length&&fails>=2?true:null,out.slice(0,10));return;}
+    safe(photonQ(q,bias,true)).then(w=>cb(null,w.slice(0,10)));
+  });
+}
+function placeSearch(q,bias,cb){
+  if(!gkey()){osmSearch(q,bias,cb);return;}
+  googleSearch(q,bias,(err,res)=>{if(!err&&res.length)cb(null,res);else osmSearch(q,bias,cb);});
+}
+function reverseOsm(lat,lng,cb){
   const ph=()=>fetch('https://photon.komoot.io/reverse?lang=en&lat='+lat+'&lon='+lng).then(r=>{if(!r.ok)throw 0;return r.json();}).then(j=>{const f=(j.features||[])[0];if(!f)throw 0;const p=f.properties||{};
     const parts=[p.locality||p.district||p.name,p.city||p.county,p.state].filter(Boolean).filter((v,i,x)=>x.indexOf(v)===i);cb({name:parts[0]||'Current location',sub:parts.slice(1).join(', ')});}).catch(()=>cb(null));
   fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&addressdetails=1&lat='+lat+'&lon='+lng).then(r=>{if(!r.ok)throw 0;return r.json();}).then(j=>{const a=j.address||{};
     const loc=a.suburb||a.neighbourhood||a.hamlet||a.village||a.town||a.city_district||a.city||a.county||'';const city=a.city||a.town||a.village||'';const dist=a.state_district||a.county||'';
     const parts=[loc,city,dist,a.state].filter(Boolean).filter((v,i,x)=>x.indexOf(v)===i);if(!parts.length)throw 0;cb({name:parts[0],sub:parts.slice(1).join(', ')});}).catch(ph);
+}
+function reverseGeo(lat,lng,cb){
+  if(!gkey()){reverseOsm(lat,lng,cb);return;}
+  fetch('https://maps.googleapis.com/maps/api/geocode/json?latlng='+lat+','+lng+'&language=en&key='+encodeURIComponent(gkey())).then(r=>r.json()).then(j=>{
+    if(j.status!=='OK'||!(j.results||[]).length)throw 0;
+    const c={};j.results.slice(0,6).forEach(res=>(res.address_components||[]).forEach(x=>(x.types||[]).forEach(t=>{if(!c[t])c[t]=x.long_name;})));
+    const loc=c.sublocality_level_1||c.sublocality||c.neighborhood||c.locality||c.administrative_area_level_3||'';
+    const parts=[loc,c.locality,c.administrative_area_level_2,c.administrative_area_level_1].filter(Boolean).filter((v,i,x)=>x.indexOf(v)===i);
+    if(!parts.length)throw 0;cb({name:parts[0],sub:parts.slice(1).join(', ')});
+  }).catch(()=>reverseOsm(lat,lng,cb));
 }
 function hereStr(){const o=JX.pick||JX.here;return o?(o.name+(o.sub?', '+o.sub:'')):null;}
 function applyPick(pre,r){
@@ -856,13 +906,13 @@ function jxClick(a,t){
   if(a==='jxtab'){JX.tab=t.dataset.t;JX.form=null;JX.edit=null;JX.msg='';renderJournal(true);return true;}
   if(a==='jxnew'){JX.pick=null;JX.form=t.dataset.f;JX.edit=null;JX.msg='';renderJournal(true);return true;}
   if(a==='jxcancel'){JX.form=null;JX.edit=null;JX.msg='';renderJournal(true);return true;}
-  if(a==='pspick'){const r=JX.res[+t.dataset.i];if(r)applyPick(t.dataset.p,r);return true;}
+  if(a==='pspick'){const r=JX.res[+t.dataset.i],pp=t.dataset.p;if(r)resolveLL(r,x=>{if(x)applyPick(pp,x);else{const m=document.getElementById(pp+'Msg');if(m)m.textContent='Could not get that place. Try another suggestion.';}});return true;}
   if(a==='psnow'){useHere(t.dataset.p);return true;}
   if(a==='lgsave'){
     const title=document.getElementById('lgTitle').value.trim(),tm=document.getElementById('lgTime').value;
     if(!title){JX.msg='Add a place or title.';document.getElementById('jxMsg').textContent=JX.msg;return true;}
     const by=document.getElementById('lgBy').value.trim();jxRemember(by);
-    const iso=nowIsoLocal().slice(0,10)+'T'+(/^\d\d:\d\d$/.test(tm)?tm:nowIsoLocal().slice(11,16));
+    const iso=pickDate('lgDate',tripDate(nowIsoLocal()))+'T'+(/^\d\d:\d\d$/.test(tm)?tm:nowIsoLocal().slice(11,16));
     const id=newId(),loc=JX.loc||{};
     putKV('~log~'+id,{id,t:iso,type:document.getElementById('lgType').value,title,place:hereStr(),note:document.getElementById('lgNote').value.trim(),rep:document.getElementById('lgRep').value||null,by,lat:loc.lat==null?null:loc.lat,lng:loc.lng==null?null:loc.lng});
     JX.form=null;JX.msg='';renderJournal(true);return true;}
@@ -878,7 +928,7 @@ function jxClick(a,t){
     try{localStorage.setItem('kerala-lastpay',byEl.value);}catch(x){}
     const by2=document.getElementById('exBy2').value.trim();jxRemember(by2);
     const ed=JX.edit?kvs('~exp~').find(e=>e.id===JX.edit):null;
-    const iso=(ed?ed.t.slice(0,10):nowIsoLocal().slice(0,10))+'T'+(/^\d\d:\d\d$/.test(tm)?tm:nowIsoLocal().slice(11,16));
+    const iso=pickDate('exDate',ed?ed.t.slice(0,10):tripDate(nowIsoLocal()))+'T'+(/^\d\d:\d\d$/.test(tm)?tm:nowIsoLocal().slice(11,16));
     const loc=(JX.pick||!ed)?(JX.loc||{}):{lat:ed.lat,lng:ed.lng};const id=ed?ed.id:newId();
     putKV('~exp~'+id,{id,amt,what,cat:document.getElementById('exCat').value,by:byEl.value,split:sp,rat,t:iso,who:by2,place:(JX.pick?hereStr():(ed?ed.place:hereStr()))||null,lat:loc.lat==null?null:loc.lat,lng:loc.lng==null?null:loc.lng});
     JX.form=null;JX.edit=null;JX.msg='';renderJournal(true);return true;}
@@ -902,15 +952,15 @@ function planClick(a,t){
   if(a==='routepick'){setPlan('~route~d'+(selDay+1),{r:t.dataset.r});return true;}
   if(a==='addopen'){ADD.open=true;ADD.day=selDay;ADD.res=[];ADD.pick=null;ADD.msg='';ADD.q='';ADD.focusQ=true;renderAddBox();return true;}
   if(a==='addcancel'){ADD.open=false;ADD.seq++;renderAddBox();return true;}
-  if(a==='addpick'){const r=ADD.res[+t.dataset.i];if(!r)return true;ADD.pick=r;ADD.res=[];ADD.msg='';renderAddBox();return true;}
+  if(a==='addpick'){const r=ADD.res[+t.dataset.i];if(!r)return true;resolveLL(r,x=>{if(!x){ADD.msg='Could not get that place. Try another suggestion.';const m=document.getElementById('addMsg');if(m)m.textContent=ADD.msg;return;}ADD.pick=x;ADD.res=[];ADD.msg='';renderAddBox();});return true;}
   if(a==='addsave'){
-    const p=ADD.pick;if(!p)return true;const d=DAYS[selDay];
+    const p=ADD.pick;if(!p)return true;const dd0=pickDate('addDate',tripDate(isoOf(dayStart(selDay))));const di0=Math.round((Date.parse(dd0)-Date.parse(tripD0()))/86400000);if(!(di0>=0&&di0<=8)){ADD.msg='Choose a date between '+tripD0()+' and '+tripD1()+'.';document.getElementById('addMsg').textContent=ADD.msg;return true;}
     const name=(document.getElementById('addName').value||p.name).trim().slice(0,60)||p.name,type=document.getElementById('addType').value;
     const dur=Math.max(5,Math.min(600,+document.getElementById('addDur').value||30)),tm=document.getElementById('addT').value;
     if(!/^\d\d:\d\d$/.test(tm)){ADD.msg='Choose the planned arrival time.';document.getElementById('addMsg').textContent=ADD.msg;return true;}
-    const id='d'+(selDay+1)+'x'+Date.now().toString(36)+Math.floor(Math.random()*36).toString(36);
-    ADD.open=false;ADD.seq++;
-    setPlan('~add~'+id,{v:{id,day:selDay,t:tm,type,name,place:p.sub||'Added by us',dur,lat:+p.lat.toFixed(6),lng:+p.lng.toFixed(6),q:p.lat.toFixed(6)+','+p.lng.toFixed(6),note:'Added by us on the trip.'}});
+    const id='d'+(di0+1)+'x'+Date.now().toString(36)+Math.floor(Math.random()*36).toString(36);
+    ADD.open=false;ADD.seq++;if(di0!==selDay){selDay=di0;selStop=null;}
+    setPlan('~add~'+id,{v:{id,day:di0,t:tm,type,name,place:p.sub||'Added by us',dur,lat:+p.lat.toFixed(6),lng:+p.lng.toFixed(6),q:p.lat.toFixed(6)+','+p.lng.toFixed(6),note:'Added by us on the trip.'}});
     return true;}
   if(a==='rmstop'){const id=t.dataset.id,s=STOPS[id];if(!s)return true;
     if(DAYS[s.day].stops.length<=2){alert_('A day needs at least 2 stops.');return true;}
@@ -1419,7 +1469,7 @@ function renderMap(){
   const ck=checks();
   const dayList=tripMode?DAYS:[d];
   dayList.forEach(dd=>{
-    h+='<polyline class="plan'+(tripMode&&dd!==d?' faint':'')+'" points="'+f(dd.stops.map(s=>s.ll))+'"/>';
+    h+='<polyline class="plan'+(tripMode&&dd!==d?' faint':'')+'" points="'+f(mapLine(dd))+'"/>';
     const done=dd.stops.filter(s=>ck[s.id]&&ck[s.id].s==='done');
     if(done.length>1){const I=dayInfo(dd.i);h+='<polyline class="real '+(I.status)+'" points="'+f(done.map(s=>s.ll))+'"/>';}
   });
@@ -1434,6 +1484,7 @@ function renderMap(){
     d.stops.forEach((s,k)=>{const q=P(s.ll[0],s.ll[1]);const c=ck[s.id];const st=c&&c.s==='done'?'done '+cls(minOfIso(c.a)-s.min):(c&&c.s==='skip'?'skip':'');
       h+='<g class="stop '+st+(selStop===s.id?' sel':'')+'" data-stop="'+s.id+'" data-act="mapstop"><circle class="ring" cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="12"/><circle class="dot" cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="8"/><text class="n" x="'+q[0].toFixed(1)+'" y="'+(q[1]+3).toFixed(1)+'" text-anchor="middle">'+(k+1)+'</text></g>';});
   }
+  if(!tripMode){try{const FP=fuelPlan(selDay);FP.stations.forEach(s=>{const q=P(s.la,s.ln);h+='<circle class="fdot'+(s===FP.rec&&FP.needed?' rec':'')+'" cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="'+(s===FP.rec&&FP.needed?6:3.2)+'"/>';});}catch(e){}}
   const L=liveDay();
   if(L>=0&&L<=8&&(tripMode||L===selDay)){
     const g=planPos(L,n);const q=P(g.ll[0],g.ll[1]);
@@ -1574,12 +1625,171 @@ function renderData(){
   box.value=JSON.stringify({v:1,checks:state.checks,pos:state.pos});
 }
 
-function renderAll(){renderYday();renderReview();renderSync();renderGps();renderHead();renderTabs();renderBanner();renderMap();if(!listFocused())renderList();renderCharts();renderData();renderJournal();}
+function renderAll(){renderYday();renderReview();renderSync();renderGps();renderHead();renderTabs();renderBanner();renderMap();if(!listFocused())renderList();renderCharts();renderData();renderJournal();renderFuelBox();renderGk();}
+
+/* ===== Road route (OSRM), fuel stations (OpenStreetMap) and the fuel planner ===== */
+const CARK='kerala-road-v2',FUELK='kerala-fuel-v1';
+let ROAD={},FUELC={};try{ROAD=JSON.parse(localStorage.getItem(CARK)||'{}')||{};FUELC=JSON.parse(localStorage.getItem(FUELK)||'{}')||{};}catch(e){}
+const RB={},FX={cfg:false,msg:'',all:false};
+function hsh(s){let x=0;for(let i=0;i<s.length;i++)x=(x*31+s.charCodeAt(i))|0;return (x>>>0).toString(36);}
+function roadKey(di){return 'd'+di+':'+hsh(DAYS[di].stops.map(s=>s.ll[0].toFixed(3)+','+s.ll[1].toFixed(3)).join(';'));}
+function roadOf(di){return ROAD[roadKey(di)]||null;}
+function saveRoad(){try{localStorage.setItem(CARK,JSON.stringify(ROAD));localStorage.setItem(FUELK,JSON.stringify(FUELC));}catch(e){try{FUELC={};localStorage.setItem(FUELK,'{}');localStorage.setItem(CARK,JSON.stringify(ROAD));}catch(x){}}}
+function projRoad(R,ll){let bi=0,bd=1e12;const c=Math.cos(ll[0]*Math.PI/180);for(let i=0;i<R.pts.length;i++){const dy=(R.pts[i][0]-ll[0])*111.2,dx=(R.pts[i][1]-ll[1])*111.2*c;const d=dx*dx+dy*dy;if(d<bd){bd=d;bi=i;}}return {km:R.cum[bi],off:Math.sqrt(bd),i:bi};}
+function chainKm(di){const st=DAYS[di].stops;let s=0;for(let i=1;i<st.length;i++)s+=hav(st[i-1].ll,st[i].ll);return s*1.25;}
+function dayTotal(di){const R=roadOf(di);return R?R.km:chainKm(di);}
+function offsetKm(di){let s=0;for(let i=0;i<di;i++)s+=dayTotal(i);return s;}
+function loadRoad(di){
+  const key=roadKey(di),b=RB[key];if(ROAD[key]||(b&&(b.busy||(b.err&&Date.now()-b.t<60000))))return;
+  const st=DAYS[di].stops;if(st.length<2)return;RB[key]={busy:true,t:Date.now()};
+  const coords=st.map(s=>s.ll[1].toFixed(5)+','+s.ll[0].toFixed(5)).join(';');
+  fetch('https://router.project-osrm.org/route/v1/driving/'+coords+'?overview=full&geometries=geojson&continue_straight=false&steps=false').then(r=>{if(!r.ok)throw 0;return r.json();}).then(j=>{
+    const rt=j.routes&&j.routes[0];if(!rt)throw 0;
+    const raw=rt.geometry.coordinates,pts=[],cum=[];let last=null,km=0;
+    raw.forEach((c,i)=>{const q=[+(+c[1]).toFixed(5),+(+c[0]).toFixed(5)];if(!last){pts.push(q);cum.push(0);last=q;return;}const d=hav(last,q);if(d>=0.25||i===raw.length-1){km+=d;pts.push(q);cum.push(km);last=q;}});
+    const tot=rt.distance/1000,sc=km>0?tot/km:1;for(let i=0;i<cum.length;i++)cum[i]=+(cum[i]*sc).toFixed(2);
+    Object.keys(ROAD).forEach(k=>{if(k.indexOf('d'+di+':')===0)delete ROAD[k];});
+    ROAD[key]={pts,cum,km:+tot.toFixed(1),min:Math.round(rt.duration/60)};RB[key]={};saveRoad();renderAll();
+  }).catch(()=>{RB[key]={err:true,t:Date.now()};renderFuelBox();});
+}
+function loadFuel(di){
+  const R=roadOf(di);if(!R)return;const key=roadKey(di),fk='f'+key,b=RB[fk];
+  if(FUELC[key]||(b&&(b.busy||(b.err&&Date.now()-b.t<90000))))return;
+  RB[fk]={busy:true,t:Date.now()};
+  const pts=[];let nx=0;R.pts.forEach((q,i)=>{if(R.cum[i]>=nx||i===R.pts.length-1){pts.push(q[0].toFixed(4)+','+q[1].toFixed(4));nx=R.cum[i]+4;}});
+  const q='[out:json][timeout:40];nwr["amenity"="fuel"](around:1500,'+pts.join(',')+');out center tags 500;';
+  const eps=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+  const go=i=>{if(i>=eps.length){RB[fk]={err:true,t:Date.now()};renderFuelBox();return;}
+    fetch(eps[i],{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)}).then(r=>{if(!r.ok)throw 0;return r.json();}).then(j=>{
+      const list=[];(j.elements||[]).forEach(e=>{const la=e.lat!=null?e.lat:(e.center&&e.center.lat),ln=e.lon!=null?e.lon:(e.center&&e.center.lon);if(la==null)return;
+        const pr=projRoad(R,[la,ln]);if(pr.off>1.8)return;const t=e.tags||{};
+        list.push({n:t.name||t.brand||t.operator||'Fuel station',la:+(+la).toFixed(5),ln:+(+ln).toFixed(5),km:+pr.km.toFixed(1),off:+pr.off.toFixed(1),h:t.opening_hours||''});});
+      list.sort((x,y)=>x.km-y.km);
+      const ded=[];list.forEach(s=>{if(!ded.some(o=>Math.abs(o.km-s.km)<0.15&&o.n===s.n))ded.push(s);});
+      FUELC[key]=ded;RB[fk]={};saveRoad();renderAll();
+    }).catch(()=>go(i+1));};
+  go(0);
+}
+function ensureRoads(){
+  if(Object.keys(RB).some(k=>RB[k]&&RB[k].busy))return;
+  const mx=Math.max(selDay,Math.min(8,Math.max(0,liveDay())));const order=[selDay];for(let i=0;i<=mx;i++)if(i!==selDay)order.push(i);
+  for(const di of order){if(!roadOf(di)){loadRoad(di);return;}}
+  loadFuel(selDay);
+}
+function carCfg(){const c=state.checks['~cfg~car'],v=(c&&c.v)||{};return {tank:+v.tank||45,kmpl:+v.kmpl||12,res:8};}
+function nowTrip(){
+  const n=nowMin();if(mode!=='live'||n<dayStart(0))return 0;
+  const di=Math.max(0,Math.min(8,liveDay()));let ll=null;
+  if(typeof GPS!=='undefined'&&GPS.fix&&Date.now()-GPS.fix.t<600000)ll=[GPS.fix.lat,GPS.fix.lng];else{const w=whereWeAre();if(w)ll=w.ll;}
+  if(!ll)return offsetKm(di);
+  const R=roadOf(di);let k=0;
+  if(R){const q=projRoad(R,ll);k=q.off<40?q.km:0;}
+  else{const st=DAYS[di].stops;let cum=0,bd=1e9;st.forEach((s,i)=>{if(i)cum+=hav(st[i-1].ll,s.ll)*1.25;const d=hav(s.ll,ll);if(d<bd){bd=d;k=cum;}});}
+  return offsetKm(di)+k;
+}
+function fuelReads(){const r=kvs('~fuel~').map(x=>({trip:+x.trip||0,frac:+x.frac,u:x._u||0,t:x.t}));r.push({trip:0,frac:1,u:0,t:''});return r;}
+function litresAt(trip,cfg){const rs=fuelReads().filter(r=>r.trip<=trip+0.05);const last=rs.reduce((a,b)=>(b.u>=a.u?b:a));return last.frac*cfg.tank-(trip-last.trip)/cfg.kmpl;}
+function fmtClock(m){const x=((Math.round(m)%1440)+1440)%1440;return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');}
+function stopKm(R,s){return projRoad(R,s.ll).km;}
+function fuelPlan(di){
+  const cfg=carCfg(),R=roadOf(di),off=offsetKm(di),tot=dayTotal(di),n=nowTrip(),live=liveDay();
+  const cur=(mode==='live'&&di<live)?off+tot:((mode==='live'&&di===live)?Math.max(off,Math.min(off+tot,n)):off);
+  const F={cfg,R,off,tot,cur,past:(mode==='live'&&di<live),litNow:litresAt(cur,cfg),litEnd:litresAt(off+tot,cfg),rec:null,last:null,gap:null,stations:[],have:false,needed:false};
+  F.needed=F.litEnd<cfg.tank*0.35;
+  const list=FUELC[roadKey(di)];F.have=!!list;
+  const sk=R?DAYS[di].stops.map(s=>({s,km:stopKm(R,s)})):[];
+  const estMin=km=>{let a=null,bb=null;sk.forEach(x=>{if(x.km<=km)a=x;else if(!bb)bb=x;});
+    if(!a)return DAYS[di].stops[0].min;const m=a.s.end+(km-a.km)/50*60;return bb?Math.min(m,bb.s.min-5):m;};
+  (list||[]).forEach(s=>{const trip=off+s.km;if(trip<cur-0.5)return;
+    const near=sk.find(x=>Math.abs(x.km-s.km)<=3&&(x.s.type==='eat'||x.s.type==='break'||x.s.type==='stay'));
+    F.stations.push(Object.assign({trip,lit:litresAt(trip,cfg),near:near?near.s.name:'',est:estMin(s.km)},s));});
+  const reach=F.stations.filter(s=>s.lit>=cfg.res);
+  F.last=reach.length?reach[reach.length-1]:null;
+  const win=Math.max(20,(F.litNow-cfg.res)*cfg.kmpl);
+  let best=-1e9;reach.filter(s=>s.lit>=cfg.res+4||reach.length<2).forEach(s=>{const x=(s.trip-cur)/win,xs=x<=0.85?x:0.85-(x-0.85)*2;const sc=xs*40+(s.near?35:0)-s.off*6;s.sc=sc;if(sc>best){best=sc;F.rec=s;}});
+  if(!F.rec&&F.last)F.rec=F.last;
+  const pts=[cur].concat(F.stations.map(s=>s.trip),[off+tot]);let g=0,ga=null;
+  for(let i=1;i<pts.length;i++){if(pts[i]-pts[i-1]>g){g=pts[i]-pts[i-1];ga=[i-1,i];}}
+  if(F.have&&g>60)F.gap={km:Math.round(g),a:ga[0]?F.stations[ga[0]-1].n:'here',b:ga[1]<=F.stations.length?F.stations[ga[1]-1].n:'the end of the day'};
+  return F;
+}
+function dirLink(la,ln){return 'https://www.google.com/maps/dir/?api=1&destination='+la+','+ln+'&travelmode=driving';}
+function fuelClick(a,t){
+  if(a==='fuelcfg'){FX.cfg=!FX.cfg;renderFuelBox(true);return true;}
+  if(a==='fuelall'){FX.all=!FX.all;renderFuelBox(true);return true;}
+  if(a==='fuelcfgsave'){const tk=Math.max(10,Math.min(120,+document.getElementById('fuTank').value||45)),km=Math.max(4,Math.min(40,+document.getElementById('fuKmpl').value||12));putKV('~cfg~car',{tank:tk,kmpl:km});FX.cfg=false;renderFuelBox(true);return true;}
+  if(a==='fuelset'||a==='fuelfull'){
+    if(mode!=='live'){FX.msg='Switch to Live trip to record fuel.';renderFuelBox(true);return true;}
+    const frac=a==='fuelfull'?1:+t.dataset.f,trip=+nowTrip().toFixed(1),id=newId();
+    let ll=null;if(typeof GPS!=='undefined'&&GPS.fix&&Date.now()-GPS.fix.t<600000)ll=[GPS.fix.lat,GPS.fix.lng];else{const w=whereWeAre();if(w)ll=w.ll;}
+    putKV('~fuel~'+id,{id,t:nowIsoLocal(),trip,frac,lat:ll?ll[0]:null,lng:ll?ll[1]:null});
+    if(a==='fuelfull')putKV('~log~'+id,{id,t:nowIsoLocal(),type:'fuel',title:'Filled the tank',place:null,note:'Fuel tracker reset to full.',rep:null,by:(function(){try{return localStorage.getItem('kerala-me')||'';}catch(e){return '';}})(),lat:ll?ll[0]:null,lng:ll?ll[1]:null});
+    FX.msg=a==='fuelfull'?'Tank recorded as full. Add the bill in the Costs tab.':'Tank level recorded.';renderAll();return true;}
+  if(a==='fueladd'){
+    const F=fuelPlan(selDay),s=F.stations[+t.dataset.i];if(!s)return true;
+    const tm=fmtClock(s.est-dayStart(selDay)),id='d'+(selDay+1)+'f'+Date.now().toString(36);
+    setPlan('~add~'+id,{v:{id,day:selDay,t:tm,type:'break',name:'Fuel: '+s.n,place:'Fuel station on the route, '+s.km.toFixed(0)+' km into the day',dur:10,lat:s.la,lng:s.ln,q:s.la+','+s.ln,note:'Suggested by the fuel planner. Expect to arrive with about '+Math.max(0,s.lit).toFixed(0)+' L left.'}});
+    FX.msg='Added '+s.n+' to Day '+(selDay+1)+' at about '+tm+'.';return true;}
+  if(a==='gksave'){const v=(document.getElementById('gkIn').value||'').trim();try{if(v)localStorage.setItem('kerala-gkey',v);else localStorage.removeItem('kerala-gkey');}catch(e){}
+    if(mode==='live')putKV('~cfg~gkey',v||null);GKM.msg=v?'Saved. Place search now uses Google.':'Removed. Place search uses free map data.';renderGk(true);return true;}
+  if(a==='gktest'){const k=(document.getElementById('gkIn').value||'').trim();if(k){try{localStorage.setItem('kerala-gkey',k);}catch(e){}}
+    GKM.msg='Testing...';renderGk(true);googleSearch('Munnar',[10.0889,77.0595],(err,res)=>{GKM.msg=err?'Google refused the key. Check that Places API (New) is enabled and the key allows this website.':'Works. Got '+res.length+' suggestions for "Munnar".';renderGk(true);});return true;}
+  return false;
+}
+const GKM={msg:''};
+function renderGk(force){
+  const el=document.getElementById('gkbox');if(!el)return;
+  if(!force&&document.activeElement&&el.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;
+  const on=!!gkey();
+  el.innerHTML='<b>Better place search</b> <span class="chip s-'+(on?'ok':'idle')+'" style="margin-left:6px">'+(on?'Google on':'Free map data')+'</span>'
+   +'<p class="msg" style="margin:6px 0 0">Free map data misses many small places. Paste a Google Maps API key (Places API New and Geocoding API) to get Google suggestions while you type. The key is shared with the group through your Drive sync.</p>'
+   +'<label for="gkIn">Google Maps API key</label><input id="gkIn" type="text" autocomplete="off" autocapitalize="off" placeholder="AIza..." value="'+esc(gkey())+'">'
+   +'<div class="row"><button class="btn small primary" type="button" data-act="gksave">Save</button><button class="btn small" type="button" data-act="gktest">Test</button></div><p class="msg" id="gkMsg">'+esc(GKM.msg)+'</p>';
+}
+function renderFuelBox(force){
+  const el=document.getElementById('fuelbox');if(!el)return;
+  if(!force&&document.activeElement&&el.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;
+  ensureRoads();
+  const di=selDay,F=fuelPlan(di),R=F.R,cfg=F.cfg,key=roadKey(di),rb=RB[key]||{},fb=RB['f'+key]||{};
+  const live=mode==='live';
+  let h='<b>Road route and fuel, Day '+(di+1)+'</b>';
+  if(R)h+='<p class="msg">Road route through your stops: <b>'+R.km.toFixed(0)+' km</b>, about '+esc(fmtDur(R.min))+' of driving by the fastest roads, drawn on the map.</p>';
+  else if(rb.busy)h+='<p class="msg">Loading the road route...</p>';
+  else h+='<p class="msg">'+(rb.err?'Could not load the road route, so the map shows straight lines. Retrying.':'Road route loads when online.')+' Distances below are estimated from the stops.</p>';
+  if(F.past){h+='<p class="msg">This day is done.</p>';el.innerHTML=h;return;}
+  const pct=Math.max(0,Math.min(100,Math.round(F.litNow/cfg.tank*100)));
+  const rangeKm=Math.max(0,Math.round((F.litNow-cfg.res)*cfg.kmpl));
+  h+='<div class="fbar" aria-hidden="true"><i class="'+(pct<20?'crit':(pct<35?'low':''))+'" style="width:'+pct+'%"></i></div>';
+  h+='<p class="msg"><b>About '+Math.max(0,F.litNow).toFixed(0)+' L</b> of '+cfg.tank+' L in the tank ('+pct+'%) at '+(F.cur===F.off&&!(live&&liveDay()===di)?'the start of this day':'your position')+'. Safe range before the '+cfg.res+' L reserve: about <b>'+rangeKm+' km</b>. This is an estimate from distance driven at '+cfg.kmpl+' km per litre.</p>';
+  h+='<div class="lv"><button class="btn small primary" type="button" data-act="fuelfull"'+(live?'':' disabled')+'>Filled up (full tank)</button>'
+   +[['0.25','1/4'],['0.5','1/2'],['0.75','3/4']].map(x=>'<button class="btn small" type="button" data-act="fuelset" data-f="'+x[0]+'"'+(live?'':' disabled')+'>Gauge '+x[1]+'</button>').join('')
+   +'<button class="btn small" type="button" data-act="fuelcfg">Car settings</button></div>';
+  if(FX.cfg)h+='<div class="grid2"><div><label for="fuTank">Tank size (litres)</label><input id="fuTank" type="number" inputmode="decimal" value="'+cfg.tank+'"></div><div><label for="fuKmpl">Km per litre</label><input id="fuKmpl" type="number" inputmode="decimal" value="'+cfg.kmpl+'"></div></div><div class="row"><button class="btn small primary" type="button" data-act="fuelcfgsave">Save</button></div>';
+  if(FX.msg)h+='<p class="msg">'+esc(FX.msg)+'</p>';
+  if(!R){el.innerHTML=h;return;}
+  if(!F.have){h+='<p class="msg">'+(fb.busy?'Finding fuel stations along this road...':(fb.err?'Could not load fuel stations just now. Will retry. Meanwhile use the fuel stops already in the plan.':'Fuel stations load when online.'))+'</p>';el.innerHTML=h;return;}
+  const arrive=Math.max(0,F.litEnd);
+  if(F.needed){
+    h+='<p><b>Fuel needed today.</b> Without a stop you would reach tonight\'s stay with about '+arrive.toFixed(0)+' L, under the 35% comfort line.</p>';
+    if(F.rec){const s=F.rec,i=F.stations.indexOf(s);
+      h+='<div class="rec"><b>Best stop: '+esc(s.n)+'</b><div class="msg">'+Math.round(s.trip-F.cur)+' km ahead, about '+fmtClock(s.est)+', '+(s.off<0.15?'on the road':s.off.toFixed(1)+' km off the road')+(s.near?', near your stop "'+esc(s.near)+'"':'')+'. You would arrive with about '+Math.max(0,s.lit).toFixed(0)+' L.'+(s.h?' Hours: '+esc(s.h)+'.':'')+'</div><div class="row"><button class="btn small primary" type="button" data-act="fueladd" data-i="'+i+'">Add to plan</button><a class="btn small" target="_blank" rel="noopener" href="'+dirLink(s.la,s.ln)+'">Directions</a></div></div>';
+      if(F.last&&F.last!==F.rec)h+='<p class="msg">Latest safe stop before the reserve: <b>'+esc(F.last.n)+'</b>, '+Math.round(F.last.trip-F.cur)+' km ahead.</p>';
+    }else h+='<p class="msg">No listed station within safe range. Fill at the next town you pass, and check the fuel stops already in the plan.</p>';
+  }else h+='<p><b>No fuel stop needed today.</b> You should reach tonight\'s stay with about '+arrive.toFixed(0)+' L left. Top up at the stay or before the next morning if you like.</p>';
+  if(F.gap)h+='<p class="msg"><b>Long stretch:</b> about '+F.gap.km+' km with no listed fuel station between '+esc(F.gap.a)+' and '+esc(F.gap.b)+'. Start that stretch with enough fuel.</p>';
+  const shown=FX.all?F.stations:F.stations.slice(0,6);
+  if(shown.length){h+='<div class="msg" style="margin-top:8px"><b>Fuel stations along the route</b> (OpenStreetMap, check on the way)</div>'+shown.map(s=>{const i=F.stations.indexOf(s);return '<div class="fst"><div class="nm"><b>'+esc(s.n)+(s===F.rec?' (best)':'')+'</b><span class="msg">'+Math.round(s.trip-F.cur)+' km ahead, about '+fmtClock(s.est)+(s.off>=0.15?', '+s.off.toFixed(1)+' km off':'')+'</span></div><div class="acts"><button class="btn small" type="button" data-act="fueladd" data-i="'+i+'">Add</button><a class="btn small" target="_blank" rel="noopener" href="'+dirLink(s.la,s.ln)+'">Go</a></div></div>';}).join('');
+    if(F.stations.length>6)h+='<div class="row"><button class="btn small" type="button" data-act="fuelall">'+(FX.all?'Show fewer':'Show all '+F.stations.length)+'</button></div>';}
+  else h+='<p class="msg">No fuel stations found ahead on this road in the map data. Use the fuel stops already in the plan.</p>';
+  el.innerHTML=h;
+}
+function mapLine(dd){const R=roadOf(dd.i);if(!R)return dd.stops.map(s=>s.ll);const out=[];let nx=0;R.pts.forEach((q,i)=>{if(R.cum[i]>=nx||i===R.pts.length-1){out.push(q);nx=R.cum[i]+0.8;}});return out;}
 
 /* ===== Events ===== */
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;
   if(planClick(a,t))return;
+  if(fuelClick(a,t))return;
   if(jxClick(a,t))return;
   if(a==='tab'){selDay=+t.dataset.day;selStop=null;try{history.replaceState(null,'','#day-'+(selDay+1));}catch(x){}renderAll();}
   else if(a==='mode'){mode=t.dataset.mode;const L=liveDay();selDay=(L>=0&&L<=8)?L:(mode==='preview'?1:selDay);selStop=null;renderAll();}
