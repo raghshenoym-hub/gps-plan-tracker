@@ -1539,11 +1539,17 @@ function renderMap(){
   const ref=(selStop&&STOPS[selStop]&&STOPS[selStop].day===selDay)?STOPS[selStop]:null;
   const I=dayInfo(selDay);const nx=ref||(I.next&&I.next.s)||d.key;
   lk+='<a class="btn primary small" target="_blank" rel="noopener" href="'+esc(mapsNav(nx.q))+'">Navigate to '+esc(shortName(nx.name))+'</a>';
-  lk+='<a class="btn small" target="_blank" rel="noopener" href="'+esc(dayRouteUrl(d))+'">Open day route</a>';
+  const ck0=checks(),rem=d.stops.filter(s=>{const c=ck0[s.id];return !(c&&(c.s==='done'||c.s==='skip'));});
+  if(rem.length&&rem.length<d.stops.length&&mode==='live')lk+='<a class="btn small" target="_blank" rel="noopener" href="'+esc(legUrl(rem.slice(0,11),true))+'">Navigate remaining stops from here</a>';
+  const legs=dayLegs(d);
+  legs.forEach((g,i)=>{lk+='<a class="btn small" target="_blank" rel="noopener" href="'+esc(legUrl(g,false))+'">'+(legs.length===1?'Open full day route in Google Maps':'Day route part '+(i+1)+' of '+legs.length+': '+esc(shortName(g[0].name).slice(0,14))+' to '+esc(shortName(g[g.length-1].name).slice(0,14)))+'</a>';});
   if(we)lk+='<a class="btn small" target="_blank" rel="noopener" href="'+esc(mapsSearch(we.ll[0].toFixed(5)+','+we.ll[1].toFixed(5)))+'">Show our spot in Google Maps</a>';
   ml.innerHTML=lk;
 }
 function shortName(s){return s.length>30?s.slice(0,28)+'...':s;}
+function dayLegs(d){const l=d.stops.slice(),out=[];let i=0;while(i<l.length-1){const g=l.slice(i,i+11);out.push(g);i+=g.length-1;}return out.length?out:[l];}
+function legUrl(g,fromMe){const o=g[0],dd=g[g.length-1],mid=g.slice(fromMe?0:1,-1).map(s=>s.q).join('|');
+  return 'https://www.google.com/maps/dir/?api=1&travelmode=driving'+(fromMe?'':'&origin='+encodeURIComponent(o.q))+'&destination='+encodeURIComponent(dd.q)+(mid?'&waypoints='+encodeURIComponent(mid):'');}
 function dayRouteUrl(d){
   const pts=d.stops.filter((s,i,a)=>i===0||i===a.length-1||s.type!=='break'||true);
   let list=pts.slice();
