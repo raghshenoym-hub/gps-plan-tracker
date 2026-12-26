@@ -686,7 +686,7 @@ function renderRouteBox(){
 }
 /* ===== Trip journal, costs and settle-up. Stored in the same synced data as plan edits (keys start with ~) ===== */
 const JX={tab:'j',form:null,edit:null,arm:null,loc:null,msg:'',cat:'food'};
-const CATS=[['food','Food'],['fuel','Fuel'],['toll','Toll'],['stay','Stay'],['tickets','Tickets'],['parking','Parking'],['other','Other']];
+const CATS=[['food','Food'],['snacks','Snacks and drinks'],['fuel','Fuel'],['toll','Toll'],['stay','Stay'],['medical','Medical'],['shopping','Shopping'],['gifts','Gifts'],['tickets','Tickets'],['parking','Parking'],['transport','Local transport'],['tips','Tips'],['other','Other']];
 const LOGTYPES=[['stop','Different stop'],['food','Restaurant'],['route','Route change'],['fuel','Fuel stop'],['note','Note']];
 function kvs(prefix){const out=[];Object.keys(state.checks).forEach(k=>{if(k.indexOf(prefix)===0){const c=state.checks[k];if(c&&c.v)out.push(Object.assign({_u:c.u||0},c.v));}});return out;}
 function putKV(key,v){if(mode!=='live')return false;state.checks[key]={u:Date.now(),v:v};saveLocal();syncSoon();return true;}
@@ -748,8 +748,10 @@ function renderJournal(force){
   const live=mode==='live',tabs=[['j','Journal'],['c','Costs'],['s','Settle up']];
   let h='<div class="jxhead"><h3>Trip journal and costs</h3><div class="seg3" role="tablist">'+tabs.map(t=>'<button type="button" role="tab" data-act="jxtab" data-t="'+t[0]+'" aria-selected="'+(JX.tab===t[0])+'">'+t[1]+'</button>').join('')+'</div></div>';
   if(!live)h+='<p class="msg">Switch to Live trip to add entries.</p>';
+  h+=jxSetupHtml(live);
   if(JX.tab==='j')h+=jxJournalHtml(live);else if(JX.tab==='c')h+=jxCostsHtml(live);else h+=jxSettleHtml(live);
   el.innerHTML=h;
+  if(JX.form==='exp')exSharesUpdate();
   if(JX.form==='log'||JX.form==='exp'){if(!JX.edit)getLoc();else{const e=document.getElementById('jxLoc');if(e)e.textContent='Original location kept.';}}
 }
 function jxJournalHtml(live){
@@ -761,7 +763,6 @@ function jxJournalHtml(live){
      +dateField('lgDate',tripDate(now))+psBox('lg','Search the place on the map')+'<label for="lgTitle">Title shown in the journal</label><input id="lgTitle" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Lunch at Hotel Saravana">'
      +'<label for="lgNote">Note (optional)</label><input id="lgNote" type="text" maxlength="200" autocomplete="off" placeholder="Why we changed, how it was, what we paid">'
      +'<label for="lgRep">This replaces a planned stop (optional)</label><select id="lgRep"><option value="">Nothing, just a log</option>'+d.stops.map(s=>'<option value="'+s.id+'">'+esc(s.t+' '+s.name)+'</option>').join('')+'</select>'
-     +'<label for="lgBy">Your name</label><input id="lgBy" type="text" maxlength="24" autocomplete="off" value="'+esc((function(){try{return localStorage.getItem('kerala-me')||'';}catch(e){return '';}})())+'">'
      +'<p class="msg" id="jxLoc">Getting your location...</p><p class="msg" id="jxMsg">'+esc(JX.msg)+'</p>'
      +'<div class="row"><button class="btn primary" type="button" data-act="lgsave">Save to journal</button><button class="btn" type="button" data-act="jxcancel">Cancel</button></div></div>';
   }else h+='<div class="addrow"><button class="btn primary" type="button" data-act="jxnew" data-f="log"'+(live?'':' disabled')+'>+ Log something</button></div>';
@@ -787,18 +788,15 @@ function jxCostsHtml(live){
   if(JX.form==='exp'){
     const ed=JX.edit?kvs('~exp~').find(e=>e.id===JX.edit):null,now=nowIsoLocal();
     const sp=ed?ed.split:P.map(p=>p.id);const rt=ed?(ed.rat==='head'?'head':(ed.rat&&typeof ed.rat==='object'?'pct':'eq')):'eq';
+    const defBy=ed?ed.by:(meId()||lastPayer(P));
     h+='<div class="addform"><b>'+(ed?'Edit cost':'Add a cost')+'</b>'
-     +'<div class="grid2"><div><label for="exAmt">Amount in rupees</label><input id="exAmt" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0" value="'+(ed?(ed.amt/100):'')+'"></div><div><label for="exTime">Time</label><input id="exTime" type="time" value="'+(ed?ed.t.slice(11,16):now.slice(11,16))+'"></div></div>'
-     +dateField('exDate',ed?ed.t.slice(0,10):tripDate(now))+psBox('ex','Where was this? Search the place (optional)')+'<label for="exWhat">What was it for</label><input id="exWhat" type="text" maxlength="80" autocomplete="off" placeholder="e.g. Lunch at Udumalpet, diesel, toll" value="'+esc(ed?ed.what:'')+'">'
-     +'<label for="exCat">Category</label><select id="exCat">'+CATS.map(c=>'<option value="'+c[0]+'"'+((ed?ed.cat:'food')===c[0]?' selected':'')+'>'+c[1]+'</option>').join('')+'</select>'
-     +'<div class="lbl2">Who paid? (choose one)</div><div class="chk">'+P.map((p,i)=>'<label class="ck"><input type="radio" name="exBy" value="'+p.id+'"'+(ed&&ed.by===p.id?' checked':'')+'> '+esc(p.name)+'</label>').join('')+'</div>'
-     +'<div class="lbl2">Shared between</div><div class="chk">'+P.map(p=>'<label class="ck"><input type="checkbox" class="exSp" value="'+p.id+'"'+(sp.indexOf(p.id)>=0?' checked':'')+'> '+esc(p.name)+'</label>').join('')+'</div>'
-     +'<div class="lbl2">How to split</div><div class="chk">'
-     +'<label class="ck"><input type="radio" name="exRat" value="eq"'+(rt==='eq'?' checked':'')+'> '+(P.length===2?'50:50':'Equal shares')+'</label>'
-     +'<label class="ck"><input type="radio" name="exRat" value="head"'+(rt==='head'?' checked':'')+'> By number of people ('+P.map(p=>(+p.w||1)).join(':')+')</label>'
-     +'<label class="ck"><input type="radio" name="exRat" value="pct"'+(rt==='pct'?' checked':'')+'> Custom %</label></div>'
+     +'<label for="exWhat">Title</label><div class="grid2" style="grid-template-columns:1fr 140px"><input id="exWhat" type="text" maxlength="80" autocomplete="off" placeholder="e.g. lunch, diesel, toll" value="'+esc(ed?ed.what:'')+'"><select id="exCat" aria-label="Category">'+CATS.map(c=>'<option value="'+c[0]+'"'+((ed?ed.cat:'food')===c[0]?' selected':'')+'>'+c[1]+'</option>').join('')+'</select></div>'
+     +'<label for="exAmt">Amount (rupees)</label><input id="exAmt" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" value="'+(ed?(ed.amt/100):'')+'">'
+     +'<div class="grid2"><div><label for="exBy">Paid by</label><select id="exBy">'+P.map(p=>'<option value="'+p.id+'"'+(p.id===defBy?' selected':'')+'>'+esc(p.name)+(p.id===meId()?' (me)':'')+'</option>').join('')+'</select></div><div>'+dateField('exDate',ed?ed.t.slice(0,10):tripDate(now))+'</div></div>'
+     +'<label for="exRat">Split</label><select id="exRat" name="exRat"><option value="eq"'+(rt==='eq'?' selected':'')+'>Equally</option><option value="head"'+(rt==='head'?' selected':'')+'>By number of people ('+P.map(p=>(+p.w||1)).join(':')+')</option><option value="pct"'+(rt==='pct'?' selected':'')+'>Custom %</option></select>'
+     +'<div class="exsplit">'+P.map(p=>'<label class="ck" style="display:flex;justify-content:space-between;width:100%;padding:8px 2px"><span><input type="checkbox" class="exSp" value="'+p.id+'"'+(sp.indexOf(p.id)>=0?' checked':'')+'> '+esc(p.name)+(p.id===meId()?' (Me)':'')+'</span><b class="exShare num" data-id="'+p.id+'">₹0</b></label>').join('')+'</div>'
      +'<div id="exPc" class="grid2" style="'+(rt==='pct'?'':'display:none')+'">'+P.map(p=>'<div><label>'+esc(p.name)+' %</label><input type="number" inputmode="decimal" min="0" max="100" class="exPcIn" data-id="'+p.id+'" value="'+((ed&&ed.rat&&typeof ed.rat==='object'&&ed.rat[p.id]!=null)?ed.rat[p.id]:Math.round(100/P.length))+'"></div>').join('')+'</div>'
-     +'<label for="exBy2">Your name</label><input id="exBy2" type="text" maxlength="24" autocomplete="off" value="'+esc((function(){try{return localStorage.getItem('kerala-me')||'';}catch(e){return '';}})())+'">'
+     +'<details class="ropt" style="margin-top:8px"><summary>Add place (optional)</summary>'+psBox('ex','Search the place')+'</details>'
      +'<p class="msg" id="jxLoc">'+(ed?'Original location kept.':'Getting your location...')+'</p><p class="msg" id="jxMsg">'+esc(JX.msg)+'</p>'
      +'<div class="row"><button class="btn primary" type="button" data-act="exsave">'+(ed?'Save changes':'Add cost')+'</button><button class="btn" type="button" data-act="jxcancel">Cancel</button></div></div>';
   }else h+='<div class="addrow"><button class="btn primary" type="button" data-act="jxnew" data-f="exp"'+(live?'':' disabled')+'>+ Add a cost</button></div>';
@@ -912,9 +910,30 @@ function jxSearch(pre){
   const bias=JX.gps?[JX.gps.lat,JX.gps.lng]:(JX.loc?[JX.loc.lat,JX.loc.lng]:DAYS[selDay].stops[0].ll);
   placeSearch(q,bias,(err,res)=>{if(seq!==JX.seq)return;show(res,err?'Map search could not connect. Check your internet, or type the name by hand.':(res.length?'':'No match yet. Add the town name, for example Saravana Dindigul.'));});
 }
+function meId(){try{const v=localStorage.getItem('kerala-meid');if(people().some(p=>p.id===v))return v;}catch(e){}return null;}
+function jxSetupHtml(live){
+  if(meId()||!live)return '';
+  const P=people(),def=P.some(p=>/^Family \d/.test(p.name));
+  return '<div class="addform"><b>One-time setup: who is who?</b><p class="msg">'+(def?'Type a name for each side of the cost split (one per family), then tap which one is you. The other phones will see these names.':'Tap which one is you.')+'</p>'
+   +P.map((p,i)=>'<div class="grid2" style="grid-template-columns:1fr auto;align-items:center">'+(def?'<input class="meN" data-id="'+p.id+'" type="text" maxlength="24" autocomplete="off" placeholder="'+(i?'Other family, name':'Your name')+'" aria-label="Name">':'<span>'+esc(p.name)+'</span>')+'<label class="ck"><input type="radio" name="meR" value="'+p.id+'"> This is me</label></div>').join('')
+   +'<p class="msg" id="meMsg"></p><div class="row"><button class="btn primary" data-act="mesave" type="button">Save</button></div></div>';
+}
+function exSharesUpdate(){
+  const amt=Math.round(parseFloat((document.getElementById('exAmt')||{}).value)*100)||0,P=people(),r=(document.getElementById('exRat')||{}).value||'eq';
+  const sel=Array.prototype.slice.call(document.querySelectorAll('.exSp:checked')).map(x=>x.value);
+  const wt={};sel.forEach(id=>{wt[id]=r==='head'?pw(id):(r==='pct'?(+((document.querySelector('.exPcIn[data-id="'+id+'"]')||{}).value)||0):1);});
+  const tot=sel.reduce((s,id)=>s+wt[id],0);
+  P.forEach(p=>{const e=document.querySelector('.exShare[data-id="'+p.id+'"]');if(e)e.textContent=(sel.indexOf(p.id)>=0&&tot>0)?rupee(Math.round(amt*wt[p.id]/tot)):'₹0';});
+}
 function jxRemember(name){try{if(name)localStorage.setItem('kerala-me',name);}catch(e){}}
 function jxClick(a,t){
   if(a==='jxgo'){JX.pick=null;JX.tab=t.dataset.t;JX.form=t.dataset.t==='j'?'log':t.dataset.t==='c'?'exp':null;JX.edit=null;JX.msg='';renderJournal(true);const el=document.getElementById('journal');if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'});return true;}
+  if(a==='mesave'){const P=people(),r=document.querySelector('input[name=meR]:checked'),m=document.getElementById('meMsg');
+    if(!r){m.textContent='Tap which one is you.';return true;}
+    const ins=document.querySelectorAll('.meN');
+    if(ins.length){const out=[];for(const q of P){const el=document.querySelector('.meN[data-id="'+q.id+'"]'),n=(el&&el.value||'').trim();if(!n){m.textContent='Enter both names.';return true;}out.push(Object.assign({},q,{name:n}));}putKV('~cfg~people',out);}
+    try{localStorage.setItem('kerala-meid',r.value);}catch(e){}
+    const mi=document.querySelector('.meN[data-id="'+r.value+'"]');jxRemember(mi?mi.value.trim():pname(r.value));renderJournal(true);return true;}
   if(a==='jxtab'){JX.tab=t.dataset.t;JX.form=null;JX.edit=null;JX.msg='';renderJournal(true);return true;}
   if(a==='jxnew'){JX.pick=null;JX.form=t.dataset.f;JX.edit=null;JX.msg='';renderJournal(true);return true;}
   if(a==='jxcancel'){JX.form=null;JX.edit=null;JX.msg='';renderJournal(true);return true;}
@@ -923,7 +942,7 @@ function jxClick(a,t){
   if(a==='lgsave'){
     const title=document.getElementById('lgTitle').value.trim(),tm=document.getElementById('lgTime').value;
     if(!title){JX.msg='Add a place or title.';document.getElementById('jxMsg').textContent=JX.msg;return true;}
-    const by=document.getElementById('lgBy').value.trim();jxRemember(by);
+    const by=pname(meId()||people()[0].id);
     const iso=pickDate('lgDate',tripDate(nowIsoLocal()))+'T'+(/^\d\d:\d\d$/.test(tm)?tm:nowIsoLocal().slice(11,16));
     const id=newId(),loc=JX.loc||{};
     putKV('~log~'+id,{id,t:iso,type:document.getElementById('lgType').value,title,place:hereStr(),note:document.getElementById('lgNote').value.trim(),rep:document.getElementById('lgRep').value||null,by,lat:loc.lat==null?null:loc.lat,lng:loc.lng==null?null:loc.lng});
@@ -931,16 +950,16 @@ function jxClick(a,t){
   if(a==='lgdel'){const id=t.dataset.id;if(JX.arm!==id){JX.arm=id;clearTimeout(JX.t);JX.t=setTimeout(()=>{JX.arm=null;renderJournal(true);},4000);renderJournal(true);return true;}
     JX.arm=null;putKV('~log~'+id,null);renderJournal(true);return true;}
   if(a==='exsave'){
-    const amt=Math.round(parseFloat(document.getElementById('exAmt').value)*100),what=document.getElementById('exWhat').value.trim(),tm=document.getElementById('exTime').value;
+    const amt=Math.round(parseFloat(document.getElementById('exAmt').value)*100),what=document.getElementById('exWhat').value.trim(),tm='';
     const sp=Array.prototype.slice.call(document.querySelectorAll('.exSp:checked')).map(x=>x.value);
-    const byEl=document.querySelector('input[name=exBy]:checked'),ratEl=document.querySelector('input[name=exRat]:checked');
+    const byEl=document.getElementById('exBy'),ratEl=document.getElementById('exRat');
     const say=m=>{JX.msg=m;document.getElementById('jxMsg').textContent=m;};
     if(!(amt>0))return say('Enter the amount.'),true;if(!what)return say('Say what it was for.'),true;if(!byEl)return say('Choose who paid.'),true;if(!sp.length)return say('Choose who shares this cost.'),true;
     let rat=null;if(ratEl&&ratEl.value==='head')rat='head';else if(ratEl&&ratEl.value==='pct'){rat={};let tot=0;document.querySelectorAll('.exPcIn').forEach(i=>{if(sp.indexOf(i.dataset.id)>=0){rat[i.dataset.id]=Math.max(0,+i.value||0);tot+=rat[i.dataset.id];}});if(tot<=0)return say('Enter the percentages.'),true;}
     try{localStorage.setItem('kerala-lastpay',byEl.value);}catch(x){}
-    const by2=document.getElementById('exBy2').value.trim();jxRemember(by2);
+    const by2=pname(meId()||byEl.value);
     const ed=JX.edit?kvs('~exp~').find(e=>e.id===JX.edit):null;
-    const iso=pickDate('exDate',ed?ed.t.slice(0,10):tripDate(nowIsoLocal()))+'T'+(/^\d\d:\d\d$/.test(tm)?tm:nowIsoLocal().slice(11,16));
+    const iso=pickDate('exDate',ed?ed.t.slice(0,10):tripDate(nowIsoLocal()))+'T'+(ed?ed.t.slice(11,16):nowIsoLocal().slice(11,16));
     const loc=(JX.pick||!ed)?(JX.loc||{}):{lat:ed.lat,lng:ed.lng};const id=ed?ed.id:newId();
     putKV('~exp~'+id,{id,amt,what,cat:document.getElementById('exCat').value,by:byEl.value,split:sp,rat,t:iso,who:by2,place:(JX.pick?hereStr():(ed?ed.place:hereStr()))||null,lat:loc.lat==null?null:loc.lat,lng:loc.lng==null?null:loc.lng});
     JX.form=null;JX.edit=null;JX.msg='';renderJournal(true);return true;}
@@ -1848,7 +1867,8 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('input',e=>{if(e.target&&(e.target.id==='lgQ'||e.target.id==='exQ')){const pre=e.target.id.slice(0,2);clearTimeout(JX.t2);JX.t2=setTimeout(()=>jxSearch(pre),250);return;}
   if(e.target&&e.target.id==='addQ'){clearTimeout(ADD.t2);ADD.q=e.target.value;ADD.t2=setTimeout(addSearchNow,250);}});
-document.addEventListener('change',e=>{if(e.target&&e.target.name==='exRat'){const b=document.getElementById('exPc');if(b)b.style.display=e.target.value==='pct'?'':'none';return;}if(e.target&&e.target.id==='addAfter'){addDefaultTime();return;}
+document.addEventListener('input',e=>{if(e.target&&(e.target.id==='exAmt'||e.target.classList.contains('exPcIn')))exSharesUpdate();});
+document.addEventListener('change',e=>{if(e.target&&(e.target.classList.contains('exSp')))exSharesUpdate();if(e.target&&e.target.name==='exRat'){const b=document.getElementById('exPc');if(b)b.style.display=e.target.value==='pct'?'':'none';exSharesUpdate();return;}if(e.target&&e.target.id==='addAfter'){addDefaultTime();return;}
   const t=e.target;if(!t.dataset||!t.dataset.id)return;
   if(t.classList.contains('actual')&&t.value){const s=STOPS[t.dataset.id];setCheck(s.id,{s:'done',a:isoOf(s.day===undefined?0:DAYS[s.day].t0+hhmm(t.value))});}
   else if(t.classList.contains('note')){setCheck(t.dataset.id,{n:t.value.slice(0,200)});}
