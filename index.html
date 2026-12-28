@@ -67,22 +67,7 @@ button,input,textarea{font:inherit;color:inherit}
 .syncline{font-size:13px;opacity:.85}
 @media (max-width:560px){.board h1{font-size:28px}.board .right{align-items:flex-start;width:100%}}
 </style>
-<header class="board">
-  <div class="in">
-    <div>
-      <h1>Kerala loop, 23 to 31 Dec 2026</h1>
-      <div class="sub">Bengaluru, Munnar, Vagamon, Kollam, Alleppey, Calicut and back. 4 adults, 2 kids, Maruti XL6.</div>
-    </div>
-    <div class="right">
-      <div class="clock num" id="clock" aria-live="off"></div>
-      <div class="seg" role="group" aria-label="Data mode">
-        <button type="button" data-act="mode" data-mode="live" id="modeLive" aria-pressed="true">Live trip</button>
-        <button type="button" data-act="mode" data-mode="preview" id="modePrev" aria-pressed="false">Sample preview</button>
-      </div>
-      <div class="syncline" id="sync">Saving on this phone</div>
-    </div>
-  </div>
-</header>
+
 
 <style>
 .wrap section{margin-top:16px}
@@ -95,9 +80,14 @@ button,input,textarea{font:inherit;color:inherit}
 .tab .st.ok{background:var(--ok);opacity:1}.tab .st.late{background:var(--late);opacity:1}.tab .st.behind{background:var(--behind);opacity:1}.tab .st.ahead{background:var(--ahead);opacity:1}
 .tab .today{font:700 10px var(--f-body);letter-spacing:.06em;color:var(--on-accent);background:var(--accent);padding:1px 5px;border-radius:3px;margin-left:4px;vertical-align:2px}
 </style>
+<header class="board">
+  <div class="in">
+    <div class="ttl"><h1>Kerala loop</h1><div class="dates">23 to 31 Dec 2026</div></div>
+    <div class="right"><div class="clock num" id="clock" aria-live="off"></div><div class="syncline" id="sync">Saving on this phone</div></div>
+  </div>
+</header>
 <div class="wrap">
   <nav class="tabs" id="tabs" role="tablist" aria-label="Trip days"></nav>
-  <div class="quick" id="quick"><button class="btn" type="button" data-act="jxgo" data-t="j">+ Log</button><button class="btn" type="button" data-act="jxgo" data-t="c">+ Cost</button><button class="btn" type="button" data-act="jxgo" data-t="s">Settle up</button></div>
 
 <style>
 .banner{padding:16px;border-left:8px solid var(--idle)}
@@ -116,9 +106,82 @@ button,input,textarea{font:inherit;color:inherit}
 .meta{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:12px;font-size:14px;color:var(--mut)}
 .meta b{color:var(--ink)}
 </style>
+<div class="views">
+<div class="view" id="v-plan">
+  <div class="quick" id="quick"><button class="btn" type="button" data-act="jxgo" data-t="j">+ Log</button><button class="btn" type="button" data-act="jxgo" data-t="c">+ Cost</button><button class="btn" type="button" data-act="jxgo" data-t="s">Settle up</button></div>
   <div id="yday"></div>
   <section class="card banner" id="banner" aria-live="polite"></section>
   <section class="card review" id="review" style="display:none"></section>
+    <section class="card tl-card" style="margin-top:0">
+      <div class="tl-head" id="tlhead"></div>
+      <details class="fold" id="foldRoute"><summary>Route options and notes</summary><div id="routebox"></div></details><details class="fold" id="foldFuel"><summary>Fuel and road</summary><div id="fuelbox" class="fuelbox"></div></details>
+      
+      <ol class="rows" id="rows"></ol>
+      <div id="addbox"></div>
+    </section>
+</div>
+<div class="view" id="v-map">
+    <aside class="side">
+      <div class="card">
+        <div class="maphead"><h3>Route map</h3>
+          <div class="seg2" role="group" aria-label="Map zoom"><button type="button" data-act="mapmode" data-m="day" id="mmDay" aria-pressed="true">This day</button><button type="button" data-act="mapmode" data-m="trip" id="mmTrip" aria-pressed="false">Whole trip</button></div>
+        </div>
+        <svg class="map" id="map" viewBox="0 0 360 440" role="img" aria-label="Route map. Tap a numbered point to jump to its details"></svg><div id="mapcall" class="mapcall"></div>
+        <div class="legend">
+          <span><i class="we"></i>We are here</span><span><i class="g"></i>Plan says we should be here</span><span><i class="dn"></i>Checked in</span><span><i></i>Not yet</span>
+        </div>
+        <div class="where" id="where"></div>
+        <div class="maplinks" id="maplinks"></div>
+        <details class="fold flat"><summary>Live tracking and manual position</summary><div class="gps" id="gps"></div>
+        <div class="posrow">
+          <input id="posIn" type="text" inputmode="text" autocomplete="off" placeholder="Paste coordinates or a Maps link" aria-label="Current position">
+          <button class="btn small" type="button" data-act="setpos">Set</button>
+        </div>
+        <p class="hint">No GPS? In Google Maps, long-press your blue dot, copy the coordinates and paste them above. The map follows the road route once it loads. Use the Google Maps buttons for turn-by-turn.</p></details>
+      </div>
+    </aside>
+</div>
+<div class="view" id="v-journal">
+  <section class="card journal" id="journal" aria-label="Trip journal and costs"></section>
+</div>
+<div class="view" id="v-more">
+<section class="card modecard"><h3>Mode</h3><div class="seg" role="group" aria-label="Data mode"><button type="button" data-act="mode" data-mode="live" id="modeLive" aria-pressed="true">Live trip</button><button type="button" data-act="mode" data-mode="preview" id="modePrev" aria-pressed="false">Sample preview</button></div><p class="msg">Sample preview shows made-up check-ins. Use Live trip for the real thing.</p><p class="msg">Bengaluru, Munnar, Vagamon, Kollam, Alleppey, Calicut and back. 4 adults, 2 kids, Maruti XL6.</p></section>
+  <details class="fold"><summary>Charts: plan versus actual</summary>
+  <section class="charts" aria-label="Plan versus actual charts">
+    <div class="card ch wide" id="ch0"></div>
+    <div class="card ch" id="ch1"></div>
+    <div class="card ch" id="ch2"></div>
+    <div class="card ch wide" id="ch3"></div>
+    <div class="card ch wide" id="ch4"></div>
+  </section>
+  </details>
+  <section class="card data" id="data">
+    <h3>Trip data</h3>
+    <p class="msg" style="margin:4px 0 0">Every check-in is saved on this phone straight away and shared with other phones that open this page while there is signal. If two phones log the same stop, the later entry wins.</p>
+    <details class="fold flat"><summary>Sync and Google key</summary><div class="syncbox" id="syncbox"></div><div class="syncbox" id="gkbox"></div></details>
+    <details class="fold flat">
+      <summary>Back up or move data</summary>
+      <label class="msg" for="exportBox">Copy this text as a backup:</label>
+      <textarea id="exportBox" readonly></textarea>
+      <div class="row"><button class="btn small" type="button" data-act="copy">Copy backup</button><span class="msg" id="copyMsg"></span></div>
+      <label class="msg" for="importBox" style="display:block;margin-top:12px">Paste a backup here to restore it:</label>
+      <textarea id="importBox" placeholder="Paste backup text"></textarea>
+      <div class="row"><button class="btn small" type="button" data-act="import">Restore from backup</button><span class="msg" id="importMsg"></span></div>
+    </details>
+    <details class="fold flat">
+      <summary>Clear everything</summary>
+      <div class="row"><button class="btn small" type="button" data-act="reset1" id="reset1">Clear all check-ins</button><span class="msg" id="resetMsg"></span></div>
+    </details>
+  </section>
+  <footer>Expected times are a plan built from your itinerary PDF plus realistic stop lengths. Opening hours, ticket rules and restaurant menus change, so confirm by phone for Christmas Day and 31 Dec.</footer>
+</div>
+</div>
+<nav class="bnav" aria-label="Sections"><div class="bar" style="--i:0"><span class="ind"></span>
+<button type="button" data-act="view" data-v="plan" aria-current="page"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>Plan</button>
+<button type="button" data-act="view" data-v="map"><svg viewBox="0 0 24 24"><path d="M12 21s7-5.6 7-11a7 7 0 0 0-14 0c0 5.4 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Map</button>
+<button type="button" data-act="view" data-v="journal"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 9h6M9 13h6"/></svg>Journal</button>
+<button type="button" data-act="view" data-v="more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>More</button>
+</div></nav>
 
 <style>
 .main{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:16px}
@@ -169,26 +232,6 @@ svg.map{display:block;width:100%;height:auto;border-radius:8px;background:var(--
 .posrow input{flex:1;min-width:0;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
 .hint{font-size:12.5px;color:var(--mut);margin:6px 0 0}
 </style>
-  <div class="main">
-    <aside class="side">
-      <div class="card">
-        <div class="maphead"><h3>Route map</h3>
-          <div class="seg2" role="group" aria-label="Map zoom"><button type="button" data-act="mapmode" data-m="day" id="mmDay" aria-pressed="true">This day</button><button type="button" data-act="mapmode" data-m="trip" id="mmTrip" aria-pressed="false">Whole trip</button></div>
-        </div>
-        <svg class="map" id="map" viewBox="0 0 360 440" role="img" aria-label="Route map. Tap a numbered point to jump to its details"></svg><div id="mapcall" class="mapcall"></div>
-        <div class="legend">
-          <span><i class="we"></i>We are here</span><span><i class="g"></i>Plan says we should be here</span><span><i class="dn"></i>Checked in</span><span><i></i>Not yet</span>
-        </div>
-        <div class="where" id="where"></div>
-        <div class="maplinks" id="maplinks"></div>
-        <div class="gps" id="gps"></div>
-        <div class="posrow">
-          <input id="posIn" type="text" inputmode="text" autocomplete="off" placeholder="Paste coordinates or a Maps link" aria-label="Current position">
-          <button class="btn small" type="button" data-act="setpos">Set</button>
-        </div>
-        <p class="hint">No GPS? In Google Maps, long-press your blue dot, copy the coordinates and paste them above. The map is schematic: straight lines between stops, not real roads. Use the Google Maps buttons for turn-by-turn.</p>
-      </div>
-    </aside>
 
 <style>
 .tl-card{padding:0;overflow:hidden}
@@ -221,14 +264,6 @@ li.row.opt .nm::after{content:"optional";margin-left:8px;font:600 11px var(--f-b
 .delta{font:700 20px var(--f-display)}
 .link{background:none;border:0;padding:6px 2px;color:var(--accent);text-decoration:underline;cursor:pointer;font-weight:600}
 </style>
-    <section class="card tl-card" style="margin-top:0">
-      <div class="tl-head" id="tlhead"></div>
-      <div id="routebox"></div><div id="fuelbox" class="fuelbox"></div>
-      <div class="cols"><div>Expected plan</div><div>Actual</div></div>
-      <ol class="rows" id="rows"></ol>
-      <div id="addbox"></div>
-    </section>
-  </div>
 
 <style>
 .charts{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
@@ -260,14 +295,6 @@ table.trip th{font:600 12px var(--f-body);letter-spacing:.05em;text-transform:up
 table.trip td.wrapc{white-space:normal;min-width:180px}
 table.trip tr.cur{background:color-mix(in srgb,var(--sign) 14%,var(--card))}
 </style>
-  <section class="card journal" id="journal" aria-label="Trip journal and costs"></section>
-  <section class="charts" aria-label="Plan versus actual charts">
-    <div class="card ch wide" id="ch0"></div>
-    <div class="card ch" id="ch1"></div>
-    <div class="card ch" id="ch2"></div>
-    <div class="card ch wide" id="ch3"></div>
-    <div class="card ch wide" id="ch4"></div>
-  </section>
 
 <style>
 .data{padding:14px 16px}
@@ -351,27 +378,134 @@ footer{margin-top:20px;font-size:13px;color:var(--mut)}
 @keyframes flashrow{0%{background:color-mix(in srgb,var(--accent) 40%,var(--card))}100%{background:transparent}}
 li.row.flash{animation:flashrow 1.8s ease-out}
 </style>
-  <section class="card data" id="data">
-    <h3>Trip data</h3>
-    <p class="msg" style="margin:4px 0 0">Every check-in is saved on this phone straight away and shared with other phones that open this page while there is signal. If two phones log the same stop, the later entry wins.</p>
-    <div class="syncbox" id="syncbox"></div><div class="syncbox" id="gkbox"></div>
-    <details>
-      <summary>Back up or move data</summary>
-      <label class="msg" for="exportBox">Copy this text as a backup:</label>
-      <textarea id="exportBox" readonly></textarea>
-      <div class="row"><button class="btn small" type="button" data-act="copy">Copy backup</button><span class="msg" id="copyMsg"></span></div>
-      <label class="msg" for="importBox" style="display:block;margin-top:12px">Paste a backup here to restore it:</label>
-      <textarea id="importBox" placeholder="Paste backup text"></textarea>
-      <div class="row"><button class="btn small" type="button" data-act="import">Restore from backup</button><span class="msg" id="importMsg"></span></div>
-    </details>
-    <details>
-      <summary>Clear everything</summary>
-      <div class="row"><button class="btn small" type="button" data-act="reset1" id="reset1">Clear all check-ins</button><span class="msg" id="resetMsg"></span></div>
-    </details>
-  </section>
-  <footer>Expected times are a plan built from your itinerary PDF plus realistic stop lengths. Opening hours, ticket rules and restaurant menus change, so confirm by phone for Christmas Day and 31 Dec.</footer>
 </div>
 
+<style id="ui2">
+:root{interpolate-size:allow-keywords;--r:18px;--sh:0 1px 2px rgba(16,32,48,.05),0 10px 28px rgba(16,32,48,.08);--bnav-h:64px;--ease:cubic-bezier(.2,.8,.2,1)}
+:root[data-theme="dark"]{--sh:0 1px 2px rgba(0,0,0,.3),0 10px 28px rgba(0,0,0,.35)}
+html{scroll-behavior:smooth}
+body{padding-bottom:calc(var(--bnav-h) + 34px + env(safe-area-inset-bottom));background:var(--bg)}
+.wrap{max-width:1040px;margin:0 auto;padding-left:16px;padding-right:16px}
+/* header */
+.board{background:linear-gradient(135deg,#102a4c 0%,#1b4a78 58%,#1a7a8a 100%);border-bottom:0;padding:0}
+.board .in{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;max-width:1040px;margin:0 auto}
+.board h1{font-size:26px;line-height:1}
+.board .dates{font-size:13px;opacity:.8;margin-top:3px}
+.board .right{flex-direction:row;align-items:center;gap:10px;width:auto;flex-wrap:wrap;justify-content:flex-end}
+.board .clock{font-size:14px;opacity:.95;font-weight:600}
+.board .syncline{font-size:12px;background:rgba(255,255,255,.14);padding:4px 10px;border-radius:999px;opacity:1}
+/* day tabs */
+.tabs{position:sticky;top:0;z-index:30;margin:0 -16px;padding:10px 16px 8px;background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+body[data-view="journal"] .tabs,body[data-view="more"] .tabs{display:none}
+.tab{border-radius:14px;border-color:transparent;background:var(--card);box-shadow:var(--sh);min-width:78px;transition:transform .25s var(--ease),background .25s,color .25s,box-shadow .25s}
+.tab:active{transform:scale(.95)}
+.tab[aria-selected="true"]{background:var(--accent);color:var(--on-accent);border:1px solid var(--accent);padding:8px 12px;transform:translateY(-1px)}
+.tab[aria-selected="true"] .w{color:inherit;opacity:.75}
+.tab[aria-selected="true"] .today{background:var(--sign);color:#16202c}
+/* cards, buttons */
+.card{border-radius:var(--r);border-color:transparent;box-shadow:var(--sh)}
+.btn{border-radius:12px;transition:transform .15s var(--ease),background .2s,box-shadow .2s,border-color .2s}
+.btn:active{transform:scale(.96)}
+.btn.primary{box-shadow:0 4px 12px color-mix(in srgb,var(--accent) 30%,transparent)}
+.chip,.pill{border-radius:999px}
+/* views */
+.view{display:none}
+.views{margin-top:6px}
+body[data-view="plan"] #v-plan,body[data-view="map"] #v-map,body[data-view="journal"] #v-journal,body[data-view="more"] #v-more{display:block;animation:viewIn .42s var(--ease) both}
+body[data-view="plan"] #v-plan>*+*,body[data-view="journal"] #v-journal>*+*,body[data-view="more"] #v-more>*+*{margin-top:14px}
+@media (min-width:1000px){
+  body[data-view="plan"] .views,body[data-view="map"] .views{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:18px;align-items:start}
+  body[data-view="plan"] #v-map,body[data-view="map"] #v-plan{display:block}
+  #v-map{position:sticky;top:70px}
+}
+@keyframes viewIn{from{opacity:0;transform:translateY(14px) scale(.99)}to{opacity:1;transform:none}}
+@keyframes enter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.enter{animation:enter .45s var(--ease) both}
+/* quick row */
+.quick{display:flex;gap:8px;margin:6px 0 2px;overflow-x:auto;scrollbar-width:none}
+.quick .btn{flex:1 0 auto;justify-content:center;border-radius:999px;background:var(--card);box-shadow:var(--sh);border-color:transparent}
+/* banner */
+.banner{padding:16px 16px 14px;border-left:0;border-top:5px solid var(--idle)}
+.banner.ok{border-top-color:var(--ok)}.banner.late{border-top-color:var(--late)}.banner.behind{border-top-color:var(--behind)}.banner.ahead{border-top-color:var(--ahead)}
+.banner h2{font-size:23px}
+.banner .line{margin:6px 0 0;font-size:15px;color:var(--mut)}
+.banner .cells{grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.banner .cells .cell:nth-child(3){grid-column:1/-1}
+.banner .cell{border:0;background:color-mix(in srgb,var(--accent) 6%,var(--card));border-radius:14px;padding:10px 12px}
+.banner .cell .v{font-size:21px}
+.banner .warnbox{margin-top:12px;border-radius:14px}
+details.mini{margin-top:12px}
+details.mini>summary{cursor:pointer;font-weight:600;color:var(--accent);list-style:none;min-height:36px;display:flex;align-items:center;gap:6px}
+details.mini>summary::-webkit-details-marker{display:none}
+details.mini>summary::before{content:'';width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .3s var(--ease)}
+details.mini[open]>summary::before{transform:rotate(45deg)}
+details.mini .meta{margin-top:10px;display:grid;gap:4px;font-size:14px}
+/* folds */
+details.fold{border:1px solid var(--line);border-radius:14px;margin:10px 14px;background:var(--card);overflow:hidden}
+details.fold.flat{margin:12px 0 0;background:transparent}
+.view>details.fold{margin:0;border-radius:var(--r);border-color:transparent;box-shadow:var(--sh)}
+details.fold>summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;font-weight:700;cursor:pointer;min-height:46px;transition:background .2s}
+details.fold>summary:active{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::after{content:'';flex:none;width:9px;height:9px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);transition:transform .35s var(--ease);margin-right:3px}
+details.fold[open]>summary::after{transform:rotate(-135deg)}
+details.fold .routes,details.fold .fuelbox{border:0;margin:0;border-radius:0;background:transparent;box-shadow:none;padding:0 14px 14px}
+details.fold .charts{padding:0 12px 12px}
+details.fold>.charts .card{box-shadow:none;border:1px solid var(--line)}
+details.fold.flat>:not(summary){padding-left:2px;padding-right:2px}
+details::details-content{block-size:0;overflow:clip;transition:block-size .38s var(--ease),content-visibility .38s allow-discrete}
+details[open]::details-content{block-size:auto}
+details[open]>:not(summary){animation:foldIn .38s var(--ease) both}
+@keyframes foldIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+/* timeline */
+.tl-card{border-radius:var(--r)}
+.tl-head{padding:14px 16px 10px;border-bottom:0;gap:2px}
+.tl-head h2{font-size:22px}
+li.row{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px 14px 12px 12px;border-left-width:5px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent);transition:background .3s var(--ease)}
+li.row .exp{grid-template-columns:52px minmax(0,1fr);gap:8px;cursor:pointer}
+.exp .t{font-size:22px}
+.exp .nm{font-size:16px;line-height:1.25}
+.exp .pl::after{content:" \25BE";opacity:.45}
+li.row.open .exp .pl::after{content:" \25B4"}
+.exp .nt,.exp .du,.exp .lk,.exp .rmrow,.act input.note{display:none}
+li.row.open .exp .nt,li.row.open .exp .du{display:block;animation:foldIn .3s var(--ease) both}
+li.row.open .exp .lk{display:flex;animation:foldIn .3s var(--ease) both}
+li.row.open .exp .rmrow{display:block}
+li.row.open .act input.note{display:block}
+.act{text-align:right}
+.act .lbl{display:none}
+.act .btns{justify-content:flex-end;flex-wrap:nowrap}
+.act .btn.primary{border-radius:999px;min-height:38px;padding:6px 16px}
+.act .doneline{justify-content:flex-end;gap:6px 8px}
+.act .doneline .chip{display:none}
+.act input[type=time]{font-size:17px;min-height:36px;width:98px;padding:4px 6px}
+.delta{font-size:17px}
+.act .late-note{display:none;font-size:12.5px;margin-top:2px}
+li.row.open .act .late-note{display:block}
+.act{max-width:112px}
+li.row .exp .nm{overflow-wrap:anywhere}
+li.row.sel{background:color-mix(in srgb,var(--sign) 16%,var(--card))}
+@keyframes flashrow{0%{background:color-mix(in srgb,var(--accent) 35%,var(--card))}100%{background:transparent}}
+/* map view */
+.side .card{padding:14px}
+.map{border-radius:14px}
+.mapcall{border-radius:14px;background:color-mix(in srgb,var(--accent) 6%,var(--card));padding:10px 12px;margin-top:8px}
+.modecard{padding:16px}.modecard h3{margin-bottom:8px}
+.modecard .seg{border-color:var(--line)}.modecard .seg button{color:var(--ink)}.modecard .seg button[aria-pressed="true"]{background:var(--sign);color:#16202c}
+.card.data{padding:16px}
+footer{padding:0 4px 8px}
+/* bottom nav */
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;justify-content:center;padding:0 14px calc(10px + env(safe-area-inset-bottom));pointer-events:none}
+.bnav .bar{pointer-events:auto;position:relative;display:grid;grid-template-columns:repeat(4,1fr);width:min(480px,100%);height:var(--bnav-h);padding:6px;border-radius:24px;background:color-mix(in srgb,var(--card) 88%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 12px 34px rgba(10,25,45,.25),0 0 0 1px color-mix(in srgb,var(--line) 70%,transparent)}
+.bnav .ind{position:absolute;top:6px;bottom:6px;left:6px;width:calc((100% - 12px)/4);border-radius:18px;background:color-mix(in srgb,var(--accent) 15%,transparent);transform:translateX(calc(100% * var(--i)));transition:transform .45s cubic-bezier(.3,1.25,.4,1)}
+.bnav button{position:relative;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:600 11.5px var(--f-body);color:var(--mut);cursor:pointer;transition:color .25s,transform .15s var(--ease);-webkit-tap-highlight-color:transparent}
+.bnav button:active{transform:scale(.92)}
+.bnav button[aria-current="page"]{color:var(--accent)}
+.bnav svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .35s var(--ease)}
+.bnav button[aria-current="page"] svg{transform:translateY(-1px) scale(1.1)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
 <script>
 /* ===== Plan data ===== */
 const TRIP_Y=2026,TRIP_M=11,TRIP_D=23;
@@ -621,11 +755,12 @@ function applyPlan(){
 function setPlan(key,obj){if(mode==='preview')return;state.checks[key]=Object.assign({u:Date.now()},obj);applyPlan();saveLocal();syncSoon();renderAll();}
 const ADD={open:false,day:0,res:[],pick:null,msg:'',busy:false,arm:null,t:null,seq:0};
 function parseCoords(q){
-  let m=/@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/.exec(q)||/!3d(-?\d{1,3}\.\d+)!4d(-?\d{1,3}\.\d+)/.exec(q)||/[?&](?:q|query|ll|destination)=(-?\d{1,3}\.\d+)(?:,|%2C)\s*(-?\d{1,3}\.\d+)/.exec(q)||/^\s*(-?\d{1,3}\.\d+)\s*[, ]\s*(-?\d{1,3}\.\d+)\s*$/.exec(q);
+  let m=/@(-?\d{1,3}\.\d+),(-?\d{1,3}\.\d+)/.exec(q)||/!3d(-?\d{1,3}\.\d+)!4d(-?\d{1,3}\.\d+)/.exec(q)||/[?&](?:q|query|ll|destination)=(-?\d{1,3}\.\d+)(?:,|%2C)\s*(-?\d{1,3}\.\d+)/.exec(q)||/^\s*(-?\d{1,3}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(q);
   if(!m)return null;const la=+m[1],ln=+m[2];if(Math.abs(la)>90||Math.abs(ln)>180)return null;return {lat:la,lng:ln};}
-function addDefaultTime(){const sel=document.getElementById('addAfter');if(!sel)return;const s=STOPS[sel.value];if(!s)return;const t=Math.min(23*60+50,s.end-dayStart(s.day)+(s.dur?10:15));const el=document.getElementById('addT');if(el)el.value=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');}
+function addDefaultTime(){const sel=document.getElementById('addAfter');if(!sel)return;const s=STOPS[sel.value];if(!s)return;const t=Math.min(23*60+50,s.end-dayStart(s.day)+(s.dur?10:15));const el=document.getElementById('addT');if(el&&!el.value)el.value=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');}
+function addSnap(){const g=id=>document.getElementById(id);if(!g('addName')||!g('addType'))return;ADD.nm=g('addName').value;ADD.ty=g('addType').value;ADD.du=g('addDur').value;ADD.af=g('addAfter').value;ADD.dt=g('addDate').value;ADD.tm=g('addT').value;}
 function renderAddBox(){
-  const el=document.getElementById('addbox');if(!el)return;
+  const el=document.getElementById('addbox');if(!el)return;if(ADD.open&&!ADD.fresh)addSnap();ADD.fresh=false;
   const d=DAYS[selDay];if(ADD.open&&ADD.day!==selDay)ADD.open=false;
   const canEdit=mode==='live'&&!(window.claude&&window.claude.use&&false);
   let h='';
@@ -635,18 +770,19 @@ function renderAddBox(){
   }else{
     const last=(function(){const r=dayInfo(selDay).rows;let k=0;r.forEach((x,i)=>{if(x.st==='done')k=i;});return d.stops[k];})();
     h+='<div class="addform"><b>Add a stop to Day '+(selDay+1)+'</b>';
-    h+='<label for="addQ">Search a place, or paste a Google Maps link or latitude, longitude</label><input id="addQ" type="search" autocomplete="off" autocapitalize="off" placeholder="e.g. Kumarakom, Kottayam" value="'+esc(ADD.q||'')+'">';
+    h+='<label for="addName">Stop name</label><input id="addName" type="text" maxlength="60" autocomplete="off" placeholder="e.g. Hotel Sagar family dhaba" value="'+esc(ADD.nm!=null?ADD.nm:(ADD.pick&&ADD.pick.name!=='Use these coordinates'?ADD.pick.name:''))+'">';
+    h+='<div class="msg" style="margin-top:12px"><b>Location</b> (optional, three ways)</div>';
+    h+='<div class="row"><button class="btn small" type="button" data-act="addhere">Use my current location</button></div>';
+    h+='<label for="addQ">Or search a place, or paste coordinates (like 9.4981, 76.3388) or a long Google Maps link</label><input id="addQ" type="search" autocomplete="off" autocapitalize="off" placeholder="Search, or paste 9.4981, 76.3388" value="'+esc(ADD.q||'')+'">';
     h+='<div class="addres" id="addRes">'+addResHtml()+'</div>';
-    if(ADD.pick){
-      h+='<div class="picked"><b>'+esc(ADD.pick.name)+'</b><div class="msg">'+esc(ADD.pick.sub||'')+'</div></div>';
-      h+='<label for="addName">Name shown in the plan</label><input id="addName" type="text" maxlength="60" value="'+esc(ADD.pick.name)+'">';
-      h+='<div class="grid2"><div><label for="addType">Type</label><select id="addType"><option value="eat">Eat</option><option value="see">See</option><option value="break">Break</option><option value="stay">Stay</option></select></div>';
-      h+='<div><label for="addDur">Minutes there</label><input id="addDur" type="number" inputmode="numeric" min="5" max="600" step="5" value="30"></div></div>';
-      h+='<label for="addAfter">Comes after</label><select id="addAfter">'+d.stops.map(s=>'<option value="'+s.id+'"'+(s===last?' selected':'')+'>'+esc(s.t+' '+s.name)+'</option>').join('')+'</select>';
-      h+=dateField('addDate',tripDate(isoOf(dayStart(selDay))))+'<label for="addT">Planned arrival time</label><input id="addT" type="time" value="">';
-    }
+    if(ADD.pick){h+='<div class="picked"><b>'+esc(ADD.pick.name)+'</b><div class="msg">'+esc(ADD.pick.sub||'')+' '+ADD.pick.lat.toFixed(5)+', '+ADD.pick.lng.toFixed(5)+'</div><button class="btn small" type="button" data-act="addunpick">Remove location</button></div>';}
+    else h+='<p class="msg">No location chosen. The stop is added by name only, with no exact map pin, and navigation will search the name.</p>';
+    h+='<div class="grid2"><div><label for="addType">Type</label><select id="addType">'+[['eat','Eat'],['see','See'],['break','Break'],['stay','Stay']].map(x=>'<option value="'+x[0]+'"'+((ADD.ty||'eat')===x[0]?' selected':'')+'>'+x[1]+'</option>').join('')+'</select></div>';
+    h+='<div><label for="addDur">Minutes there</label><input id="addDur" type="number" inputmode="numeric" min="5" max="600" step="5" value="'+esc(ADD.du||'30')+'"></div></div>';
+    h+='<label for="addAfter">Comes after</label><select id="addAfter">'+d.stops.map(s=>'<option value="'+s.id+'"'+((ADD.af?ADD.af===s.id:s===last)?' selected':'')+'>'+esc(s.t+' '+s.name)+'</option>').join('')+'</select>';
+    h+=dateField('addDate',ADD.dt||tripDate(isoOf(dayStart(selDay))))+'<label for="addT">Planned arrival time</label><input id="addT" type="time" value="'+esc(ADD.tm||'')+'">';
     h+='<p class="msg" id="addMsg">'+esc(ADD.msg||'')+'</p>';
-    h+='<div class="row"><button class="btn primary" type="button" data-act="addsave"'+(ADD.pick?'':' disabled')+'>Add to plan</button><button class="btn" type="button" data-act="addcancel">Cancel</button></div></div>';
+    h+='<div class="row"><button class="btn primary" type="button" data-act="addsave">Add to plan</button><button class="btn" type="button" data-act="addcancel">Cancel</button></div></div>';
   }
   el.innerHTML=h;
   if(ADD.open){addDefaultTime();const q=document.getElementById('addQ');if(q&&ADD.focusQ){q.focus();const l=q.value.length;try{q.setSelectionRange(l,l);}catch(x){}ADD.focusQ=false;}}
@@ -924,7 +1060,7 @@ function exSharesUpdate(){
 }
 function jxRemember(name){try{if(name)localStorage.setItem('kerala-me',name);}catch(e){}}
 function jxClick(a,t){
-  if(a==='jxgo'){JX.pick=null;JX.tab=t.dataset.t;JX.form=t.dataset.t==='j'?'log':t.dataset.t==='c'?'exp':null;JX.edit=null;JX.msg='';renderJournal(true);const el=document.getElementById('journal');if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'});return true;}
+  if(a==='jxgo'){setView('journal',true);JX.pick=null;JX.tab=t.dataset.t;JX.form=t.dataset.t==='j'?'log':t.dataset.t==='c'?'exp':null;JX.edit=null;JX.msg='';renderJournal(true);const el=document.getElementById('journal');if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'start'});return true;}
   if(a==='mesave'){const P=people(),r=document.querySelector('input[name=meR]:checked'),m=document.getElementById('meMsg');
     if(!r){m.textContent='Tap which one is you.';return true;}
     const ins=document.querySelectorAll('.meN');
@@ -978,17 +1114,28 @@ function jxClick(a,t){
 
 function planClick(a,t){
   if(a==='routepick'){setPlan('~route~d'+(selDay+1),{r:t.dataset.r});return true;}
-  if(a==='addopen'){ADD.open=true;ADD.day=selDay;ADD.res=[];ADD.pick=null;ADD.msg='';ADD.q='';ADD.focusQ=true;renderAddBox();return true;}
+  if(a==='addopen'){ADD.open=true;ADD.day=selDay;ADD.res=[];ADD.pick=null;ADD.msg='';ADD.q='';ADD.nm=ADD.ty=ADD.du=ADD.af=ADD.dt=ADD.tm=undefined;ADD.focusQ=false;renderAddBox();return true;}
   if(a==='addcancel'){ADD.open=false;ADD.seq++;renderAddBox();return true;}
-  if(a==='addpick'){const r=ADD.res[+t.dataset.i];if(!r)return true;resolveLL(r,x=>{if(!x){ADD.msg='Could not get that place. Try another suggestion.';const m=document.getElementById('addMsg');if(m)m.textContent=ADD.msg;return;}ADD.pick=x;ADD.res=[];ADD.msg='';renderAddBox();});return true;}
+  if(a==='addpick'){const r=ADD.res[+t.dataset.i];if(!r)return true;resolveLL(r,x=>{if(!x){ADD.msg='Could not get that place. Try another suggestion.';const m=document.getElementById('addMsg');if(m)m.textContent=ADD.msg;return;}addSnap();ADD.pick=x;if(!(ADD.nm||'').trim()&&x.name!=='Use these coordinates')ADD.nm=x.name;ADD.res=[];ADD.q='';ADD.msg='';ADD.fresh=true;renderAddBox();});return true;}
+  if(a==='addunpick'){addSnap();ADD.pick=null;ADD.fresh=true;renderAddBox();return true;}
+  if(a==='addhere'){addSnap();const mm=document.getElementById('addMsg');if(mm)mm.textContent='Getting your location...';
+    const done=(la,ln)=>reverseGeo(la,ln,r=>{ADD.pick={name:(r&&r.name)||'Current location',sub:(r&&r.sub)||'',lat:+la.toFixed(6),lng:+ln.toFixed(6)};if(!(ADD.nm||'').trim())ADD.nm=ADD.pick.name;ADD.msg='';ADD.fresh=true;renderAddBox();});
+    const fx=(typeof GPS!=='undefined'&&GPS.fix&&Date.now()-GPS.fix.t<120000)?GPS.fix:null;
+    if(fx)done(fx.lat,fx.lng);else if(navigator.geolocation)navigator.geolocation.getCurrentPosition(pp=>done(pp.coords.latitude,pp.coords.longitude),()=>{ADD.msg='Could not read your location. Allow location for this page, or type the name, or paste coordinates.';const m2=document.getElementById('addMsg');if(m2)m2.textContent=ADD.msg;},{enableHighAccuracy:true,timeout:12000,maximumAge:30000});
+    else{ADD.msg='This phone cannot share its location here.';if(mm)mm.textContent=ADD.msg;}
+    return true;}
   if(a==='addsave'){
-    const p=ADD.pick;if(!p)return true;const dd0=pickDate('addDate',tripDate(isoOf(dayStart(selDay))));const di0=Math.round((Date.parse(dd0)-Date.parse(tripD0()))/86400000);if(!(di0>=0&&di0<=8)){ADD.msg='Choose a date between '+tripD0()+' and '+tripD1()+'.';document.getElementById('addMsg').textContent=ADD.msg;return true;}
-    const name=(document.getElementById('addName').value||p.name).trim().slice(0,60)||p.name,type=document.getElementById('addType').value;
-    const dur=Math.max(5,Math.min(600,+document.getElementById('addDur').value||30)),tm=document.getElementById('addT').value;
-    if(!/^\d\d:\d\d$/.test(tm)){ADD.msg='Choose the planned arrival time.';document.getElementById('addMsg').textContent=ADD.msg;return true;}
+    const p=ADD.pick,name=(document.getElementById('addName').value||'').trim().slice(0,60),msg=m=>{ADD.msg=m;const e=document.getElementById('addMsg');if(e)e.textContent=m;return true;};
+    if(!name)return msg('Type a name for the stop.');
+    const dd0=pickDate('addDate',tripDate(isoOf(dayStart(selDay))));const di0=Math.round((Date.parse(dd0)-Date.parse(tripD0()))/86400000);if(!(di0>=0&&di0<=8))return msg('Choose a date between '+tripD0()+' and '+tripD1()+'.');
+    const type=document.getElementById('addType').value,dur=Math.max(5,Math.min(600,+document.getElementById('addDur').value||30)),tm=document.getElementById('addT').value;
+    if(!/^\d\d:\d\d$/.test(tm))return msg('Choose the planned arrival time.');
+    let la,ln,q,place,note;
+    if(p){la=p.lat;ln=p.lng;q=la.toFixed(6)+','+ln.toFixed(6);place=p.sub||'Added by us';note='Added by us on the trip.';}
+    else{const af=STOPS[document.getElementById('addAfter').value]||DAYS[selDay].stops[0],nx=DAYS[af.day].stops[af.k+1];la=nx?(af.ll[0]+nx.ll[0])/2:af.ll[0];ln=nx?(af.ll[1]+nx.ll[1])/2:af.ll[1];q=name;place='Added by name, no exact map pin';note='Added by us. No exact map pin, so it sits between the stops around it.';}
     const id='d'+(di0+1)+'x'+Date.now().toString(36)+Math.floor(Math.random()*36).toString(36);
     ADD.open=false;ADD.seq++;if(di0!==selDay){selDay=di0;selStop=null;}
-    setPlan('~add~'+id,{v:{id,day:di0,t:tm,type,name,place:p.sub||'Added by us',dur,lat:+p.lat.toFixed(6),lng:+p.lng.toFixed(6),q:p.lat.toFixed(6)+','+p.lng.toFixed(6),note:'Added by us on the trip.'}});
+    setPlan('~add~'+id,{v:{id,day:di0,t:tm,type,name,place,dur,lat:+la.toFixed(6),lng:+ln.toFixed(6),q,note}});
     return true;}
   if(a==='rmstop'){const id=t.dataset.id,s=STOPS[id];if(!s)return true;
     if(DAYS[s.day].stops.length<=2){alert_('A day needs at least 2 stops.');return true;}
@@ -1465,12 +1612,12 @@ function renderBanner(){
   if(I.gd&&I.gd.off&&I.gd.d!=null)warns.unshift('You are about '+Math.round(I.gd.d)+' km from the planned route, so live drift is paused. Stops still log when you reach them.');
   const redWarn=warns.length&&(I.status==='behind');
   el.className='card banner '+(I.status==='idle'?'':I.status);
+  const cp=cells.split(/(?=<div class="cell)/);let c1=cells,c2='';if(cp.length>=4){c1=cp[0]+cp[3]+cp[2];c2=cp[1]+(cp[4]||'');}
   el.innerHTML='<div class="top"><h2>Day '+(selDay+1)+': '+esc(d.title)+'</h2><span class="chip s-'+chipCls+'">'+esc(chipTxt)+'</span></div>'
-    +(mode==='preview'?'<p class="line"><b>Sample preview.</b> Made-up check-ins for days 1 and 2, with the clock set to Thu 24 Dec at 14:05. Switch to Live trip to log real times.</p>':'')
-    +'<p class="line">'+esc(line)+'</p><div class="cells">'+cells+'</div>'
-    +'<div class="meta"><span>PDF distance: <b>'+esc(d.pdf)+'</b></span><span>Stay: <b>'+esc(d.stay)+'</b></span></div>'
-    +(d.diff?'<p class="meta" style="margin-top:8px">'+esc(d.diff)+'</p>':'')
-    +(warns.length?'<div class="warnbox '+(redWarn?'red':'')+'"><b>Watch for</b><ul>'+warns.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul></div>':'');
+    +(mode==='preview'?'<p class="line"><b>Sample preview.</b> Made-up check-ins for days 1 and 2, with the clock set to Thu 24 Dec at 14:05. Switch to Live trip in More to log real times.</p>':'')
+    +'<p class="line">'+esc(line)+'</p><div class="cells">'+c1+'</div>'
+    +(warns.length?'<div class="warnbox '+(redWarn?'red':'')+'"><b>Watch for</b><ul>'+warns.map(w=>'<li>'+esc(w)+'</li>').join('')+'</ul></div>':'')
+    +'<details class="mini"><summary>Day details</summary>'+(c2?'<div class="cells">'+c2+'</div>':'')+'<div class="meta"><span>Distance: <b>'+esc(d.pdf)+'</b></span><span>Stay: <b>'+esc(d.stay)+'</b></span></div>'+(d.diff?'<p class="meta" style="margin-top:8px">'+esc(d.diff)+'</p>':'')+'</details>';
 }
 
 /* ===== Map ===== */
@@ -1557,9 +1704,10 @@ function dayRouteUrl(d){
 
 /* ===== Timeline ===== */
 function listFocused(){const a=document.activeElement;return a&&a.closest&&a.closest('#rows')&&(a.tagName==='INPUT');}
+const OPENR={};
 function renderList(){
   const I=dayInfo(selDay),d=I.d,n=nowMin();
-  document.getElementById('tlhead').innerHTML='<h2>'+esc(d.dow+' '+d.date+', '+d.title)+'</h2><div class="msg">'+d.stops.length+' stops. Expected times on the left. Tap Reached when you arrive and the actual time is stamped on the right.</div>';
+  document.getElementById('tlhead').innerHTML='<h2>'+esc(d.dow+' '+d.date)+'</h2><div class="msg">'+esc(d.title)+', '+d.stops.length+' stops. Tap a stop for details, tap Reached when you arrive.</div>';
   const canEdit=mode==='live';
   document.getElementById('rows').innerHTML=I.rows.map(r=>{
     const s=r.s;let rc='',act='';
@@ -1575,6 +1723,7 @@ function renderList(){
     }
     return '<li class="row '+rc+(s.opt?' opt':'')+(selStop===s.id?' sel':'')+'" id="row-'+s.id+'" data-stop="'+s.id+'"><div class="exp"><div class="t num">'+s.t+'</div><div><div class="nm"><span class="pill tp">'+TYPE[s.type]+'</span>'+esc(s.name)+'</div><div class="pl">'+esc(s.place)+'</div>'+(s.note?'<div class="nt">'+esc(s.note)+'</div>':'')+'<div class="du">'+(s.dur?esc(fmtDur(s.dur))+' planned stop':'Passing point')+'</div><div class="lk"><a target="_blank" rel="noopener" href="'+esc(mapsSearch(s.q))+'">Open in Maps</a><a target="_blank" rel="noopener" href="'+esc(mapsNav(s.q))+'">Navigate</a></div>'+(canEdit?'<div class="rmrow"><button class="link rm" type="button" data-act="rmstop" data-id="'+s.id+'">'+(ADD.arm===s.id?'Tap again to remove this stop':(s.added?'Remove (added by us)':'Remove from plan'))+'</button></div>':'')+'</div></div><div class="act"><div class="lbl">Actual</div>'+act+'</div></li>';
   }).join('');
+  Object.keys(OPENR).forEach(id=>{if(OPENR[id]){const r=document.getElementById('row-'+id);if(r)r.classList.add('open');}});
   renderRouteBox();
   if(!ADD.open)renderAddBox();
 }
@@ -1849,7 +1998,9 @@ document.addEventListener('click',e=>{
   else if(a==='gpson'){const nb=document.getElementById('gpsName');if(nb&&nb.value.trim()){try{localStorage.setItem('kerala-name',nb.value.trim().slice(0,24));}catch(x){}}startGps();}
   else if(a==='gpsoff'){stopGps();}
   else if(a==='mapmode'){mapMode=t.dataset.m;renderMap();}
-  else if(a==='mapstop'||a==='mapgo'){selStop=t.dataset.stop;renderAll();const r=document.getElementById('row-'+selStop);if(r){if(a==='mapgo'||true)r.scrollIntoView({block:'center',behavior:'smooth'});r.classList.remove('flash');void r.offsetWidth;r.classList.add('flash');}}
+  else if(a==='mapstop'){selStop=t.dataset.stop;renderAll();}
+  else if(a==='mapgo'){selStop=t.dataset.stop;OPENR[selStop]=true;setView('plan',true);renderAll();setTimeout(()=>{const r=document.getElementById('row-'+selStop);if(r){r.scrollIntoView({block:'center',behavior:'smooth'});r.classList.remove('flash');void r.offsetWidth;r.classList.add('flash');}},80);}
+  else if(a==='view'){setView(t.dataset.v);}
   else if(a==='mapday'){selDay=+t.dataset.day;mapMode='day';selStop=null;renderAll();}
   else if(a==='reach'){const s=STOPS[t.dataset.id];let m=nowMin();setCheck(s.id,{s:'done',a:isoOf(m),n:(state.checks[s.id]&&state.checks[s.id].n)||''});}
   else if(a==='skip'){setCheck(t.dataset.id,{s:'skip',a:null});}
@@ -1888,6 +2039,20 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 try{if(localStorage.getItem('kerala-gps-on')==='1'&&gpsRole()==='recorder'&&!(window.claude&&window.claude.use))startGps();}catch(e){}
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!(window.claude&&window.claude.use))navigator.serviceWorker.register('sw.js').catch(()=>{});
 setInterval(()=>{if(mode==='live'){renderHead();renderBanner();renderMap();if(!listFocused())renderList();renderTabs();chartLive();renderGps();}},30000);
+
+/* ===== Views, transitions ===== */
+const VIEWS=['plan','map','journal','more'];
+function setView(v,noScroll){
+  if(VIEWS.indexOf(v)<0)v='plan';document.body.dataset.view=v;try{localStorage.setItem('kerala-view',v);}catch(e){}
+  const bar=document.querySelector('.bnav .bar');if(bar)bar.style.setProperty('--i',VIEWS.indexOf(v));
+  document.querySelectorAll('.bnav button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v?'page':'false'));
+  if(!noScroll)window.scrollTo({top:0,behavior:'smooth'});
+  if(v==='map'){try{renderMap();}catch(e){}}
+}
+function centerTab(){const n=document.getElementById('tabs');if(!n)return;const s=n.querySelector('[aria-selected="true"]');if(s)n.scrollTo({left:s.offsetLeft-(n.clientWidth-s.clientWidth)/2,behavior:'smooth'});}
+document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('li.row .exp');if(!x||e.target.closest('a,button,input,select,textarea'))return;const r=x.closest('li.row');r.classList.toggle('open');OPENR[r.dataset.stop]=r.classList.contains('open');});
+(function(){const ra=renderAll;let last=-1;renderAll=function(){ra();if(last!==selDay){last=selDay;['banner','tlhead','rows'].forEach(id=>{const e=document.getElementById(id);if(e){e.classList.remove('enter');void e.offsetWidth;e.classList.add('enter');}});centerTab();}};})();
+try{setView(localStorage.getItem('kerala-view')||'plan',true);}catch(e){setView('plan',true);}
 </script>
 </body>
 </html>
