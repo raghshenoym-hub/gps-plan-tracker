@@ -562,16 +562,16 @@ footer{padding:0 4px 8px}
 .mgcover .cbot i{margin:0 2.2mm;color:#ffd166;font-style:normal}
 .mgcover .cbot small{display:block;margin-top:2mm;font-weight:400;opacity:.85;letter-spacing:0;font-size:8.5pt}
 /* glance */
-.mgglance{padding:16mm 14mm 0}
+.mgglance{padding:12mm 14mm 0}
 .mgglance h2{font-size:36pt;line-height:1.02;margin:3mm 0 4mm}
 .mgglance .ghead p{font-size:10.5pt;max-width:125mm;margin:0;color:#34495e}
 .mgglance .gwrap{flex:none}
-.gwrap{display:grid;grid-template-columns:1fr 96mm;gap:8mm;margin-top:8mm;flex:1;min-height:0}
+.gwrap{display:grid;grid-template-columns:1fr 82mm;gap:7mm;margin-top:5mm;flex:1;min-height:0}
 .gtiles{display:grid;grid-template-columns:1fr 1fr;gap:4mm;align-content:start}
 .tile{background:#fff;border-radius:4mm;padding:5mm 4mm;box-shadow:0 .4mm 0 #e6dcc6}
 .tile b{white-space:nowrap;display:block;font:800 25pt/1 Georgia,serif;color:#0f6b6b}.tile b small{font-size:11pt}
 .tile span{display:block;font-size:8.3pt;color:#4a5d75;margin-top:1.6mm;line-height:1.2}
-.gmap .mgmap{width:96mm;height:auto;display:block;border-radius:4mm}
+.gmap .mgmap{width:82mm;height:auto;display:block;border-radius:4mm}
 .ghi{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;margin:7mm 0 0}.hc{background:#10233a;color:#fff;border-radius:4mm;padding:4.5mm}.hc span{display:block;font:700 6.8pt 'Barlow',sans-serif;letter-spacing:.2em;color:#ffd166}.hc b{display:block;font:800 13pt/1.2 Georgia,serif;margin:1.8mm 0 1mm}.hc small{font-size:8pt;opacity:.8}
 .gleg{display:flex;gap:5mm;font-size:7.8pt;color:#4a5d75;margin-top:2mm}
 .gleg i{display:inline-block;width:3mm;height:3mm;border-radius:50%;vertical-align:-.5mm;margin-right:1mm}
@@ -686,6 +686,71 @@ footer{padding:0 4px 8px}
 #toast button{border:0;background:rgba(255,255,255,.16);color:#ffd166;font:700 15px var(--f-body);padding:8px 14px;border-radius:999px;cursor:pointer}
 </style>
 <div id="cfm" aria-live="polite"></div><div id="toast" role="status"></div>
+<style id="magcss2">
+/* one font everywhere in the magazine */
+.pg,.pg *,#mgmeasure .pg,#mgmeasure .pg *{font-family:var(--mgf,'Playfair Display',Georgia,'Times New Roman','Noto Serif',serif)!important}
+.pg{font-variant-numeric:lining-nums;font-size:9.6pt}
+.pg h1,.pg h2,.pg h3,.pg h4,.pg b{font-weight:700}
+#mgmeasure{position:fixed;left:-20000px;top:0;visibility:hidden;pointer-events:none}
+#mgmeasure .pg{margin:0;box-shadow:none}
+.mgc select{width:100%;min-height:44px;font-size:16px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+/* cover: photo shown whole, on a soft blurred backdrop */
+.mgcover{background:#10233a}
+.mgcover .bgimg{object-fit:cover;filter:none}
+.mgcover .shade{background:linear-gradient(180deg,rgba(8,20,34,.78) 0%,rgba(8,20,34,.62) 55%,rgba(8,20,34,.82) 100%)}
+.mgcover .ctitle{position:absolute;left:14mm;right:14mm;top:26mm}
+.mgcover .kick{font-size:9pt;letter-spacing:.2em;text-transform:uppercase;opacity:.92;margin-bottom:4mm;font-style:normal;font-weight:400}
+.mgcover h1{font-size:46pt;line-height:1;text-transform:uppercase;letter-spacing:.03em;color:#fff}
+.mgcover .ctitle p{font-style:italic;font-size:14pt;margin:4mm 0 0;max-width:160mm;opacity:.95}
+.mgcover .cphoto{position:absolute;left:12mm;right:12mm;top:96mm;height:150mm;display:flex;align-items:center;justify-content:center}
+.mgcover .cf{background:#fff;box-shadow:0 3mm 10mm rgba(0,0,0,.55);display:block}
+.mgcover .cf img{display:block}
+.mgcover .cbot{bottom:13mm}.mgcover .cbot,.mgcover .ctop{font-weight:400}
+.mgcover .ctop{font-size:8.5pt;letter-spacing:.3em}
+/* day page 1 */
+.mgday .dband{flex:none;height:36mm;background:var(--c);color:#fff;display:flex;align-items:center;gap:7mm;padding:0 12mm;position:relative}
+.mgday .dband::after{content:'';position:absolute;left:0;right:0;bottom:0;height:1.4mm;background:rgba(0,0,0,.18)}
+.mgday .dnum{font-size:46pt;line-height:1;font-weight:700;opacity:.95;flex:none}
+.mgday .dtt{min-width:0}
+.mgday .dk{font-size:8pt;letter-spacing:.24em;opacity:.92}
+.mgday .dtt h2{color:#fff;font-size:22pt;line-height:1.08;margin:1.2mm 0 1mm}
+.mgday .dtt small{display:block;font-size:9pt;font-style:italic;opacity:.92}
+.dtext{flex:none;display:grid;grid-template-columns:1fr 62mm;gap:8mm;padding:6mm 12mm 0}
+.dtext .dcol1,.dtext .dcol2{min-height:0;overflow:visible}
+.mgtl li{padding:1.2mm 0;font-size:9.4pt}
+.mgtl .tm{font-size:9pt;font-weight:700}
+.pzone{flex:1;min-height:0;overflow:hidden;padding:4mm 12mm 0}
+.prow{display:flex;justify-content:center;gap:3mm;align-items:flex-start;margin-bottom:4mm}
+.prow figure{margin:0;flex:none}
+.prow img{display:block;background:#efe4cf;box-shadow:0 .6mm 2mm rgba(16,35,58,.25)}
+.prow figcaption{font-size:7.5pt;font-style:italic;line-height:1.2;height:4.6mm;margin-top:1.2mm;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#34495e}
+.dvoid{height:auto;flex:none;min-height:55mm;max-height:80mm;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:color-mix(in srgb,var(--c) 10%,#fbf6ec);border-radius:4mm;padding:8mm}
+.dvoid span{font-size:7pt;letter-spacing:.3em;color:var(--c)}.dvoid b{font-size:20pt;line-height:1.2;margin-top:3mm}
+/* continuation */
+.mgdayc .dcband{flex:none;height:20mm;display:flex;align-items:center;gap:5mm;padding:0 12mm;background:var(--c);color:#fff}
+.mgdayc .dcband i{font-size:22pt;font-style:normal;font-weight:700}.mgdayc .dcband b{font-size:14pt;flex:1}.mgdayc .dcband span{font-size:8pt;letter-spacing:.2em;text-transform:uppercase;opacity:.85}
+.mgdayc .pzone{padding-top:6mm}
+/* check-in highlight */
+.ci{background:linear-gradient(135deg,#ffe7a8,#ffd166);border:.5mm solid #c98b16;border-radius:3.5mm;padding:4mm 4mm 3.4mm;box-shadow:0 1mm 0 #c98b16;color:#10233a}
+.cik{font-size:7pt;letter-spacing:.24em;font-weight:700;color:#8a5a00}.cik i{font-style:normal;color:#c98b16}
+.cih{display:block;font-size:14pt;line-height:1.15;margin:1.6mm 0 .6mm}
+.cip{display:block;font-size:9.5pt;font-style:italic}
+.cid{display:flex;gap:2.5mm;align-items:center;margin-top:2.4mm;flex-wrap:wrap}.cid span{background:#10233a;color:#fff;border-radius:10mm;padding:.8mm 2.8mm;font-size:8.2pt;font-weight:700}
+.ci small{display:block;margin-top:2mm;font-size:8pt;color:#6b4a00}
+.dcol2 .dstats{margin-top:3mm}
+.dcol2 blockquote{font-size:9.5pt}
+</style>
+<style id="magcss3">
+.mgdayed{padding:8px 0;border-top:1px solid var(--line);margin-top:6px}
+.mgc textarea{width:100%;min-height:110px;font-size:15px;line-height:1.4;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);box-sizing:border-box;font-family:inherit}
+.dstory{flex:none;margin:0;padding:6mm 12mm 0;font-size:10pt;line-height:1.55;text-align:justify;hyphens:auto;color:#1d3047}
+.dstory::first-letter{float:left;font-size:32pt;line-height:.8;padding:1mm 1.8mm 0 0;color:var(--c);font-weight:700}
+.mgday .dtext{padding-top:5mm}
+.mgglance .gp{max-width:none;font-size:10.2pt;line-height:1.55;text-align:justify;margin:0;color:#1d3047}
+.mgglance .gp::first-letter{float:left;font-size:30pt;line-height:.8;padding:1mm 1.8mm 0 0;color:#0f6b6b;font-weight:700}
+.mgfood .fp,.mgcost .cp{font-size:10pt;line-height:1.55;text-align:justify;margin:3mm 0 0;color:#1d3047}
+.mgcost .cp{margin-bottom:0}
+</style>
 <div id="mag" aria-label="Trip magazine"></div>
 <script>
 /* ===== Plan data ===== */
@@ -2239,8 +2304,10 @@ document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest
 try{setView(localStorage.getItem('kerala-view')||'plan',true);}catch(e){setView('plan',true);}
 
 /* ===== Trip magazine ===== */
-const MG={on:false,step:'pick',ph:[],title:'Kerala Loop',sub:'Nine days, one car and a lot of food',crew:'',cover:null,msg:'',busy:false,pages:'',err:''};
-const MG_MAX=20;
+const MG={font:'Playfair Display',heads:[],stories:[],on:false,step:'pick',ph:[],title:'Kerala Loop',sub:'Nine days, one car and a lot of food',crew:'',cover:null,msg:'',busy:false,pages:'',err:''};
+const MG_MAX=40;
+const MG_FONTS={'Playfair Display':'ital,wght@0,400;0,700;1,400;1,700','Lora':'ital,wght@0,400;0,700;1,400;1,700','Merriweather':'ital,wght@0,400;0,700;1,400;1,700','EB Garamond':'ital,wght@0,400;0,700;1,400;1,700','Libre Baskerville':'ital,wght@0,400;0,700;1,400','Georgia (no download)':null};
+const PXMM=96/25.4;
 const MG_COL=['#e2674a','#e3a72f','#2f8f6b','#0f6b6b','#3b82c4','#8b6bb1','#d45d93','#c97b2a','#4a5d75'];
 const MG_CAT={food:['Food','#e2674a'],snacks:['Snacks and drinks','#e3a72f'],fuel:['Fuel','#4a5d75'],toll:['Toll','#8b6bb1'],stay:['Stay','#0f6b6b'],medical:['Medical','#c0392b'],shopping:['Shopping','#d45d93'],gifts:['Gifts','#c97b2a'],tickets:['Tickets','#3b82c4'],parking:['Parking','#7f8c8d'],transport:['Local transport','#6b8e23'],tips:['Tips','#2f8f6b'],other:['Other','#b8a98a']};
 const MG_CITIES=[['Bengaluru',12.97,77.59],['Munnar',10.09,77.06],['Vagamon',9.69,76.90],['Kollam',8.89,76.58],['Alleppey',9.49,76.33],['Kochi',9.93,76.27],['Kozhikode',11.25,75.78]];
@@ -2277,7 +2344,7 @@ async function mgBitmap(file){
 async function mgEncode(file,edge,q,thumbEdge){
   const b=await mgBitmap(file),w=b.width||b.naturalWidth,h=b.height||b.naturalHeight;
   const enc=(e,qq)=>{const k=Math.min(1,e/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(b,0,0,c.width,c.height);return {url:c.toDataURL('image/jpeg',qq),w:c.width,h:c.height};};
-  const big=enc(edge,q),th=enc(thumbEdge,.7);if(b.close)b.close();return {big,th};
+  const big=enc(edge,q),th=enc(thumbEdge,.7),tiny=enc(56,.6);if(b.close)b.close();return {big,th,tiny};
 }
 
 /* --- Map a photo onto the trip --- */
@@ -2368,62 +2435,133 @@ function mgBars(D){
 const mgImg=(p,c)=>'<img class="'+(c||'')+'" src="'+p.big.url+'" alt="">';
 function mgFoot(){return '<div class="mgfoot"><span>KERALA LOOP &nbsp;·&nbsp; DEC 2026</span><b>{{n}}</b></div>';}
 function mgCover(D){
-  const cp=MG.ph.find(p=>p.id===MG.cover)||MG.ph[0];
-  const P=D.P,crew=MG.crew||P.map(p=>p.name+"'s family").join('  ·  ');
-  return '<section class="pg mgcover">'+(cp?mgImg(cp,'bgimg'):'<div class="bgimg nophoto"></div>')+'<div class="shade"></div>'
-   +'<div class="ctop"><span>TRAVEL ISSUE</span><span>23 to 31 DEC 2026</span></div>'
-   +'<div class="cmid"><div class="kick">'+esc(crew)+'</div><h1>'+esc(MG.title)+'</h1><p>'+esc(MG.sub)+'</p></div>'
-   +'<div class="cbot"><div>Bengaluru<i>›</i>Munnar<i>›</i>Vagamon<i>›</i>Kollam<i>›</i>Alleppey<i>›</i>Kozhikode<i>›</i>Bengaluru</div><small>A Maruti XL6, six travellers and nine days. Made with the trip tracker.</small></div></section>';
+  const cp=MG.ph.find(p=>p.id===MG.cover)||MG.ph[0],P=D.P,crew=MG.crew||P.map(p=>p.name+"'s family").join('  ·  ');
+  let ph='';
+  if(cp){const AW=186,AH=150,ar=cp.big.w/cp.big.h,pad=2.4;let w=Math.min(AW-pad*2,(AH-pad*2)*ar),hh=w/ar;ph='<div class="cphoto"><div class="cf" style="padding:'+pad+'mm"><img src="'+cp.big.url+'" alt="" style="width:'+w.toFixed(1)+'mm;height:'+hh.toFixed(1)+'mm"></div></div>';}
+  return '<section class="pg mgcover">'+(cp?'<img class="bgimg" src="'+cp.tiny.url+'" alt="">':'<div class="bgimg nophoto"></div>')+'<div class="shade"></div>'
+   +'<div class="ctop"><span>TRAVEL ISSUE</span><span>23 TO 31 DEC 2026</span></div>'
+   +'<div class="ctitle"><div class="kick">'+esc(crew)+'</div><h1>'+esc(MG.title)+'</h1><p>'+esc(MG.sub)+'</p></div>'+ph
+   +'<div class="cbot"><div>Bengaluru<i>›</i>Munnar<i>›</i>Vagamon<i>›</i>Kollam<i>›</i>Alleppey<i>›</i>Kozhikode<i>›</i>Bengaluru</div><small>Nine days, six travellers and one Maruti XL6.</small></div></section>';
 }
 function mgGlance(D){
   const done=D.days.reduce((a,d)=>a+d.done.length,0),daysOn=D.days.filter(d=>d.done.length||d.ex.length).length;
   const km=Math.round(D.days.reduce((a,d)=>a+d.km,0)),fuel=D.exp.filter(e=>e.cat==='fuel').length,meals=D.exp.filter(e=>e.cat==='food'||e.cat==='snacks').length;
   const allDone=[];D.days.forEach(d=>d.done.forEach(r=>allDone.push(r)));allDone.sort((a,b)=>a.am-b.am);
   const f=allDone[0],l=allDone[allDone.length-1];
-  const intro=f?('We rolled out from <b>'+esc(f.s.name)+'</b> at <b>'+hm(f.am)+'</b> on '+esc(dateLabel(f.am))+(l&&l!==f?', and the last check-in of the trip was <b>'+esc(l.s.name)+'</b> on '+esc(dateLabel(l.am))+'.':'.')):'Nine days, a loop through the hills, the backwaters and the coast.';
+  const intro=esc(mgIntro(D));
   const tile=(v,l)=>'<div class="tile"><b>'+v+'</b><span>'+l+'</span></div>';
   const byk=D.days.slice().sort((a,b)=>b.km-a.km)[0],bys=D.days.slice().sort((a,b)=>(b.spent-b.stay)-(a.spent-a.stay))[0],byp=D.days.slice().sort((a,b)=>b.ph.length-a.ph.length)[0];
   const card=(k,t,s)=>'<div class="hc"><span>'+k+'</span><b>'+t+'</b><small>'+s+'</small></div>';
   const hi=(byk&&byk.km?card('LONGEST DRIVE','Day '+(byk.i+1)+' · ≈'+Math.round(byk.km)+' km',esc(byk.d.title)):'')+(bys&&(bys.spent-bys.stay)>0?card('BIGGEST EVERYDAY SPEND','Day '+(bys.i+1)+' · '+mgR(bys.spent-bys.stay),esc(bys.d.title)):'')+(byp&&byp.ph.length?card('MOST PHOTOGRAPHED','Day '+(byp.i+1)+' · '+byp.ph.length+' photos',esc(byp.d.title)):card('MOST STOPS','Day '+(D.days.slice().sort((a,b)=>b.done.length-a.done.length)[0].i+1),'reached in a single day'));
   const dl=D.days.map(d=>'<div><i style="background:'+d.col+'">'+(d.i+1)+'</i><b>'+esc(d.d.date)+'</b><span>'+esc(d.d.title)+'</span></div>').join('');
-  return '<section class="pg mgglance"><div class="ghead"><span class="eyebrow">THE TRIP AT A GLANCE</span><h2>Nine days.<br>One big loop.</h2><p>'+intro+'</p></div>'
+  return '<section class="pg mgglance"><div class="ghead"><span class="eyebrow">THE TRIP AT A GLANCE</span><h2>Nine days.<br>One big loop.</h2><p class="gp">'+intro+'</p></div>'
    +'<div class="gwrap"><div class="gleft"><div class="gtiles">'+tile(daysOn+'<small>/9</small>','days on the road')+tile(done,'stops reached')+tile('≈'+km+'<small> km</small>','of road')+tile(fuel,'fuel stops')+tile(meals,'meals and snacks logged')+tile(MG.ph.length,'photos in this issue')+'</div><div class="gdays">'+dl+'</div></div>'
    +'<div class="gmap">'+mgMapSvg(D,300,491)+'<div class="gleg"><span><i class="d"></i> overnight stop, by day</span><span><i class="ph"></i> photo spots</span></div></div></div>'+'<div class="ghi">'+hi+'</div>'+mgFoot()+'</section>';
 }
-function mgDayPage(D,dd){
-  const ph=dd.ph,hero=ph[0],pol=ph.slice(1,3),strip=ph.slice(3,6);
-  const any=dd.done.length>0;
+
+/* --- Short write-ups --- */
+function mgClean(n){let s=String(n||'').replace(/^(check in|arrive|depart)s?:?\s+/i,'');if(/:/.test(s))s=s.split(':').pop();s=s.split(/\s+or\s+/i)[0];return s.replace(/\s*\(.*?\)\s*$/,'').trim();}
+function mgPhrase(n){let s=String(n||'').trim().split(/\s+or\s+/i)[0];s=s.replace(/^(breakfast|lunch|dinner|tea|snack)s?:\s*/i,(m,a)=>a.toLowerCase()+' at ');return s.charAt(0).toLowerCase()===s.charAt(0)?s:(/^[A-Z][a-z]+\s/.test(s)&&/^(Breakfast|Lunch|Dinner|Tea|Check|Depart|Arrive)/.test(s)?s.charAt(0).toLowerCase()+s.slice(1):s);}
+const mgList=a=>a.length<2?(a[0]||''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+const mgUniq=a=>a.filter((x,i)=>x&&a.indexOf(x)===i);
+function mgStory(D,dd,head){
+  const t=dd.d.title||'',m=/^([^,]+?)\s+to\s+([^,]+)$/i.exec(t),hr=/(\d+(?:\.\d+)?)\s*h\b/.exec(dd.d.pdf||''),km=Math.round(dd.km||0);
+  const travel=!!m&&(dd.km>=120||(hr&&+hr[1]>=4)),rows=dd.done,ci=mgCheckin(D,dd),v=dd.i%3;
+  const sight=mgUniq(rows.filter(r=>r.s.type==='see').map(r=>mgClean(r.s.name))).slice(0,3);
+  const meals=rows.filter(r=>r.s.type==='eat').slice(0,3).map(r=>{const k=/^(breakfast|lunch|dinner|tea|snack)/i.exec(r.s.name);return (k?k[1].toLowerCase():'a meal')+' at '+mgClean(r.s.name.replace(/^(breakfast|lunch|dinner|tea|snack)s?:\s*/i,''));});
+  const note=(dd.lg.find(l=>l.note)||{}).note||((rows.find(r=>r.c&&r.c.n)||{c:{}}).c.n)||'';
+  const tk={};dd.ex.forEach(e=>{if(e.cat!=='stay')tk[e.cat]=(tk[e.cat]||0)+e.amt;});const top=Object.keys(tk).sort((a,b)=>tk[b]-tk[a])[0];
+  const s=[];
+  if(!rows.length){
+    const names=mgUniq(dd.rows.filter(r=>r.s.type!=='go'&&r.s.type!=='stay').map(r=>mgClean(r.s.name))).slice(0,4);
+    s.push('This was the plan for '+head+': '+(names.length?mgList(names):'a gentle day on the road')+(km?', with about '+km+' km of road':'')+'.');
+    if(ci)s.push('The night was booked at '+ci.hotel+(ci.place?', '+ci.place:'')+'.');
+    return s.join(' ');
+  }
+  const go=rows.find(r=>r.s.type==='go')||rows[0];
+  if(travel){
+    s.push([`We were on the road at ${hm(go.am)}, leaving ${m[1]} for ${m[2]}`,`${m[1]} was behind us by ${hm(go.am)}, and ${m[2]} lay ahead`,`The day was for driving: out of ${m[1]} at ${hm(go.am)}, bound for ${m[2]}`][v]+(km?', about '+km+' km away'+(hr?' and roughly '+hr[1]+' hours at the wheel':''):'')+'.');
+    if(sight.length)s.push('Along the way we stopped at '+mgList(sight)+'.');
+  }else{
+    const ck=/check.?out|depart|load the car|leave|start/i.test(go.s.name),ph=mgPhrase(go.s.name);
+    s.push(ck?[`We checked out and got moving at ${hm(go.am)}`,`The day started at ${hm(go.am)} with bags in the car`,`${head} began at ${hm(go.am)}, once the bags were loaded`][v]+'.':[`The day began at ${hm(go.am)} with ${ph}`,`We got going at ${hm(go.am)}, starting with ${ph}`,`${head} set the mood for the day, and it began at ${hm(go.am)} with ${ph}`][v]+'.');
+    if(sight.length)s.push('Then came '+mgList(sight)+'.');
+  }
+  if(meals.length)s.push([`Food kept us going: ${mgList(meals)}.`,`On the table we had ${mgList(meals)}.`,`As always, meals were part of the plan, with ${mgList(meals)}.`][v]);
+  if(note)s.push(['A line from the journal: “'+note.replace(/[.!]+$/,'')+'.”','Worth remembering: “'+note.replace(/[.!]+$/,'')+'.”','The journal says it best: “'+note.replace(/[.!]+$/,'')+'.”'][v]);
+  if(ci&&ci.done)s.push(`By ${ci.time} we had checked in at ${ci.hotel}${ci.place?', '+ci.place:''}${ci.n>1?', our home for the next '+ci.n+' nights':''}.`);
+  const last=rows[rows.length-1];
+  if(dd.spent&&dd.spent>dd.stay)s.push(`The day’s spending came to ${mgR(dd.spent-dd.stay)}${top&&MG_CAT[top]?', mostly on '+MG_CAT[top][0].toLowerCase():''}, and we called it a day around ${hm(last.am)}.`);
+  else s.push(`We called it a day around ${hm(last.am)}.`);
+  return s.join(' ');
+}
+const mgStoryFor=(D,dd,head)=>{const c=MG.stories[dd.i];return (c!==undefined&&String(c).trim()!=='')?String(c).trim():mgStory(D,dd,head);};
+function mgIntro(D){
+  const hotels=mgUniq(D.days.map(d=>{const c=mgCheckin(D,d);return c?c.hotel:null;})),cities=['Bengaluru','Munnar','Vagamon','Kollam','Alleppey','Kozhikode'];
+  const done=D.days.reduce((a,d)=>a+d.done.length,0),km=Math.round(D.days.reduce((a,d)=>a+d.km,0)),meals=D.exp.filter(e=>e.cat==='food'||e.cat==='snacks').length;
+  return 'Between 23 and 31 December we drove a big loop from Bengaluru through the tea hills of Munnar, the misty meadows of Vagamon, the lake at Kollam, the backwaters of Alleppey and the coast at Kozhikode, and then home again. It added up to about '+km+' km of road, '+done+' stops reached and '+meals+' meals and snacks logged. '+(hotels.length?'We slept at '+mgList(hotels)+'.':'')+' What follows is the trip in the order we lived it, one chapter for every day.';
+}
+function mgHead(dd){
+  const c=(MG.heads[dd.i]||'').trim();if(c)return c;
+  const t=dd.d.title||'',m=/^([^,]+?)\s+to\s+([^,]+)$/i.exec(t);if(!m)return t;
+  const hr=/(\d+(?:\.\d+)?)\s*h\b/.exec(dd.d.pdf||'');
+  const travel=dd.km>=120||(hr&&+hr[1]>=4);
+  return travel?t:m[2];
+}
+function mgCheckin(D,dd){
+  const st=dd.d.stops.find(s=>s.type==='stay'&&/^(check in|arrive):/i.test(s.name));if(!st)return null;
+  const row=dd.rows.find(r=>r.s.id===st.id),done=row&&row.st==='done',min=done?row.am:st.min;
+  const hotel=st.name.replace(/^(check in|arrive):\s*/i,''),place=String(st.place||'').split(',').map(x=>x.trim()).filter(x=>x&&!/km from|^on /i.test(x)).join(', ');
+  let n=1;const hl=hotel.toLowerCase();for(let j=dd.i+1;j<D.days.length;j++){const sj=(D.days[j].d.stay||'').toLowerCase();if(sj.includes(hl)&&!/^home/.test(sj))n++;else break;}
+  const out=dd.i+n<D.days.length?dateLabel(dayStart(dd.i+n)):null;
+  return {hotel,place,done,when:dateLabel(min)+' '+isoOf(min).slice(0,4),time:hm(min),n,out};
+}
+function mgDay1(D,dd,head){
+  const any=dd.done.length>0,ci=mgCheckin(D,dd);
   const tl=dd.rows.map(r=>{const k=r.st==='done'?'done':(r.st==='skip'?'skip':'open'),tm=r.st==='done'?hm(r.am):hm(r.s.min),note=r.c&&r.c.n?r.c.n:'';
     return '<li class="'+k+'"><span class="tm">'+tm+'</span><span class="dt"></span><span class="tx"><b>'+esc(r.s.name)+'</b>'+(r.st==='skip'?' <i>skipped</i>':(r.st==='open'&&any?' <i>planned</i>':''))+(note?'<em>'+esc(note)+'</em>':'')+'</span></li>';}).join('');
   const notes=dd.lg.map(l=>'<div class="mgnote"><b>'+esc(l.title||'Note')+'</b>'+(l.note?' '+esc(l.note):'')+(l.place?'<small>'+esc(l.place)+'</small>':'')+'</div>').join('');
-  let quote='';const qs=[];dd.rows.forEach(r=>{if(r.c&&r.c.n)qs.push(r.c.n);});dd.lg.forEach(l=>{if(l.note)qs.push(l.note);});qs.sort((a,b)=>b.length-a.length);const q=qs.find(x=>x.length<=150);if(q)quote='<blockquote>“'+esc(q)+'”</blockquote>';
-  const topc={};dd.ex.forEach(e=>{if(e.cat!=='stay')topc[e.cat]=(topc[e.cat]||0)+e.amt;});const tk=Object.keys(topc).sort((a,b)=>topc[b]-topc[a])[0];
-  const stats='<div class="dstats"><div><b>'+dd.done.length+'/'+dd.rows.length+'</b><span>stops</span></div><div><b>'+(dd.km?'≈'+Math.round(dd.km):'–')+'</b><span>km</span></div><div><b>'+(dd.spent?esc('₹'+mgK(dd.spent)):'–')+'</b><span>spent</span></div></div>'
-    +(tk?'<p class="dtop">Biggest everyday spend: <b>'+esc(MG_CAT[tk]?MG_CAT[tk][0]:tk)+'</b> '+esc(mgR(topc[tk]))+'</p>':'');
-  const stayTxt=dd.d.stay?dd.d.stay.split('.')[0]:'';
-  const mo=dd.ex.slice().sort((a,b)=>b.amt-a.amt).slice(0,6),money=mo.length?'<h3 class="h2">Where the money went</h3><ul class="dmoney">'+mo.map(e=>'<li><span>'+esc(e.what)+'</span><b>'+esc(mgR(e.amt))+'</b></li>').join('')+'</ul>':'';
-  const polh=pol.map((p,k)=>'<figure class="pol" style="transform:rotate('+(k?2.2:-2.4)+'deg)">'+mgImg(p)+'<figcaption>'+esc(mgCap(p))+'</figcaption></figure>').join('');
-  const sth=strip.length?'<div class="dstrip" style="grid-template-columns:repeat('+strip.length+',1fr)">'+strip.map(p=>'<figure>'+mgImg(p)+'<figcaption>'+esc(mgCap(p))+'</figcaption></figure>').join('')+'</div>':'';
-  return '<section class="pg mgday'+(strip.length?' hasstrip':'')+'" style="--c:'+dd.col+'"><div class="dhero">'+(hero?mgImg(hero,'bgimg'):'<div class="bgimg nophoto"></div>')+'<div class="shade"></div>'
-   +'<div class="dnum">'+p2(dd.i+1)+'</div><div class="dhead"><span>'+esc(D.days[dd.i].d.dow.toUpperCase()+' '+D.days[dd.i].d.date.toUpperCase())+'</span><h2>'+esc(dd.d.title)+'</h2>'+(hero?'<small>'+esc(mgCap(hero))+'</small>':'')+'</div></div>'
-   +'<div class="dbody"><div class="dcol1"><h3>'+(any?'How the day went':'The plan for the day')+'</h3><ol class="mgtl">'+tl+'</ol>'+notes+money+'</div>'
-   +'<div class="dcol2">'+stats+polh+(ph.length<2?'<div class="dnight"><span>WHERE WE SLEPT</span><b>'+esc(dd.d.stay?dd.d.stay.split('.')[0].split(',')[0]:'On the road')+'</b></div>':'')+quote+(stayTxt?'<p class="dstay"><b>Stay</b> '+esc(stayTxt)+'</p>':'')+'</div></div>'+sth+mgFoot()+'</section>';
+  const qs=[];dd.rows.forEach(r=>{if(r.c&&r.c.n)qs.push(r.c.n);});dd.lg.forEach(l=>{if(l.note)qs.push(l.note);});qs.sort((a,b)=>b.length-a.length);const q=qs.find(x=>x.length<=150);
+  const quote=q?'<blockquote>“'+esc(q)+'”</blockquote>':'';
+  const mo=dd.ex.slice().sort((a,b)=>b.amt-a.amt).slice(0,5);
+  const money=mo.length?'<h3 class="h2">Where the money went</h3><ul class="dmoney">'+mo.map(e=>'<li><span>'+esc(e.what)+'</span><b>'+esc(mgR(e.amt))+'</b></li>').join('')+'</ul>':'';
+  const stats='<div class="dstats"><div><b>'+dd.done.length+'/'+dd.rows.length+'</b><span>stops</span></div><div><b>'+(dd.km?'≈'+Math.round(dd.km):'–')+'</b><span>km</span></div><div><b>'+(dd.spent?esc('₹'+mgK(dd.spent)):'–')+'</b><span>spent</span></div></div>';
+  const cih=ci?'<div class="ci"><div class="cik"><i>★</i> '+(ci.done?'CHECKED IN':'CHECK-IN')+'</div><b class="cih">'+esc(ci.hotel)+'</b><span class="cip">'+esc(ci.place)+'</span><div class="cid"><span>'+esc(ci.when)+'</span><span>'+esc(ci.time)+'</span></div><small>'+ci.n+' night'+(ci.n>1?'s':'')+(ci.out?' · check-out '+esc(ci.out):'')+'</small></div>':'';
+  const route=(head!==dd.d.title?dd.d.title:'')+(dd.d.pdf&&dd.d.pdf!=='local, rest day'?(head!==dd.d.title?' · ':'')+dd.d.pdf.replace(/^about /i,'≈ '):'');
+  return '<section class="pg mgday" style="--c:'+dd.col+'"><div class="dband"><div class="dnum">'+p2(dd.i+1)+'</div><div class="dtt"><span class="dk">'+esc((dd.d.dow+' '+dd.d.date+' 2026').toUpperCase())+'</span><h2>'+esc(head)+'</h2>'+(route?'<small>'+esc(route)+'</small>':'')+'</div></div>'
+   +'<p class="dstory">'+esc(mgStoryFor(D,dd,head))+'</p><div class="dtext"><div class="dcol1"><h3>'+(any?'How the day went':'The plan for the day')+'</h3><ol class="mgtl">'+tl+'</ol>'+notes+'</div><div class="dcol2">'+cih+stats+money+quote+'</div></div>'
+   +'<div class="pzone">{{Z}}</div>'+mgFoot()+'</section>';
 }
-function mgAlbum(D,extra){
-  const pages=[];for(let i=0;i<extra.length;i+=9){const ch=extra.slice(i,i+9);
-    pages.push('<section class="pg mgalbum"><div class="ahead"><span class="eyebrow">THE ALBUM</span><h2>More moments</h2></div><div class="agrid">'+ch.map(p=>'<figure>'+mgImg(p)+'<figcaption><b>'+esc(D.days[p.day].d.date)+'</b> '+esc(mgCap(p))+'</figcaption></figure>').join('')+'</div>'+mgFoot()+'</section>');}
-  return pages;
+function mgDayC(dd,head){
+  return '<section class="pg mgdayc" style="--c:'+dd.col+'"><div class="dcband"><i>'+p2(dd.i+1)+'</i><b>'+esc(head)+'</b><span>continued</span></div><div class="pzone">{{Z}}</div>'+mgFoot()+'</section>';
+}
+function mgPack(list,W){
+  const G=3,T=66,rows=[];let cur=[],sum=0;
+  const fin=(items,h)=>rows.push({h,items:items.map(p=>({p,w:h*p.big.w/p.big.h}))});
+  list.forEach(p=>{cur.push(p);sum+=p.big.w/p.big.h;const h=(W-(cur.length-1)*G)/sum;if(h<=T*1.3){fin(cur,h);cur=[];sum=0;}});
+  if(cur.length)fin(cur,Math.min(T*1.4,(W-(cur.length-1)*G)/sum));
+  return rows;
+}
+const MG_CAPH=6.5,MG_ROWG=4;
+function mgRowHtml(r){return '<div class="prow">'+r.items.map(it=>'<figure style="width:'+it.w.toFixed(2)+'mm"><img src="'+it.p.big.url+'" alt="" style="width:'+it.w.toFixed(2)+'mm;height:'+r.h.toFixed(2)+'mm"><figcaption>'+esc(mgCap(it.p))+'</figcaption></figure>').join('')+'</div>';}
+function mgFoodStory(fe,tot,avg,big){
+  const byDay={};fe.forEach(e=>{const d=e.t.slice(0,10);byDay[d]=(byDay[d]||0)+1;});const bd=Object.keys(byDay).sort((a,b)=>byDay[b]-byDay[a])[0],b=big[0];
+  return 'Nobody on this trip ever asked whether to stop for food, only where. We logged '+fe.length+' meals, snacks and drinks, adding up to '+mgR(tot)+', or about '+mgR(avg)+' a time. The biggest bill was '+b.what+' at '+mgR(b.amt)+' on '+mgDate(b.t)+'. The hungriest day was '+mgDate(bd+'T00:00')+', with '+byDay[bd]+' entries in the diary. Here is everything we ate, in order.';
 }
 function mgFood(D){
   const fe=D.exp.filter(e=>e.cat==='food'||e.cat==='snacks');if(!fe.length)return '';
   const tot=fe.reduce((a,e)=>a+e.amt,0),big=fe.slice().sort((a,b)=>b.amt-a.amt),top=big.slice(0,3),avg=tot/fe.length;
   const list=fe.slice(0,40).map(e=>'<div class="fe"><span class="fd">'+esc(e.t.slice(8,10)+'/'+e.t.slice(5,7))+'</span><span class="fn">'+esc(e.what)+'</span><b>'+esc(mgR(e.amt))+'</b></div>').join('');
-  return '<section class="pg mgfood"><div class="fhead"><span class="eyebrow">THE FOOD DIARY</span><h2>We travel to eat.</h2><p>'+fe.length+' meals, snacks and drinks logged, '+esc(mgR(tot))+' in all, about '+esc(mgR(avg))+' each.</p></div>'
+  return '<section class="pg mgfood"><div class="fhead"><span class="eyebrow">THE FOOD DIARY</span><h2>We travel to eat.</h2><p class="fp">'+esc(mgFoodStory(fe,tot,avg,big))+'</p></div>'
    +'<div class="ftop">'+top.map((e,k)=>'<div class="fcard"><span>#'+(k+1)+' biggest bill</span><b>'+esc(mgR(e.amt))+'</b><em>'+esc(e.what)+'</em><small>'+esc(mgDate(e.t))+'</small></div>').join('')+'</div>'
    +'<div class="flist">'+list+'</div>'+(fe.length>40?'<p class="fmore">and '+(fe.length-40)+' more</p>':'')+mgFoot()+'</section>';
 }
+function mgCostStory(D){
+  const S=D.S,P=D.P,tw=P.length||1,total=S.total,stay=D.exp.filter(e=>e.cat==='stay').reduce((a,e)=>a+e.amt,0),daily=total-stay;
+  return 'In all the loop cost '+mgR(total)+', and the settle-up on the next page shows what each of us owes or gets back. Stays took '+mgR(stay)+(total?' ('+Math.round(100*stay/total)+'%)':'')+', leaving '+mgR(daily)+' for food, fuel, tickets and everything else along the road. The charts below keep the stays apart so the everyday pattern stays visible.';
+}
 function mgCost(D){
-  const S=D.S,P=D.P,tw=P.reduce((a,p)=>a+(+p.w||1),0)||1,total=S.total,stay=D.exp.filter(e=>e.cat==='stay').reduce((a,e)=>a+e.amt,0),daily=total-stay;
+  const S=D.S,P=D.P,tw=P.length||1,total=S.total,stay=D.exp.filter(e=>e.cat==='stay').reduce((a,e)=>a+e.amt,0),daily=total-stay;
   const cats={};D.exp.forEach(e=>{if(e.cat!=='stay')cats[e.cat]=(cats[e.cat]||0)+e.amt;});
   let items=Object.keys(cats).map(k=>({k,v:cats[k],n:(MG_CAT[k]||[k])[0],c:(MG_CAT[k]||[0,'#b8a98a'])[1]})).sort((a,b)=>b.v-a.v);
   if(items.length>7){const rest=items.slice(6).reduce((a,i)=>a+i.v,0);items=items.slice(0,6).concat([{k:'other',v:rest,n:'Other',c:'#b8a98a'}]);}
@@ -2436,25 +2574,47 @@ function mgCost(D){
   const tr=S.tr.length?S.tr.map(x=>esc(pname(x.from))+' pays '+esc(pname(x.to))+' <b>'+esc(mgR(x.amt))+'</b>').join('<br>'):'Everyone is settled up.';
   const tile=(v,l,c)=>'<div class="ctile '+(c||'')+'"><span>'+l+'</span><b>'+v+'</b></div>';
   const days=D.days.filter(d=>d.ex.length).length||1;
-  return '<section class="pg mgcost"><div class="chead"><span class="eyebrow">THE BILL</span><h2>What the trip cost</h2></div>'
+  return '<section class="pg mgcost"><div class="chead"><span class="eyebrow">THE BILL</span><h2>What the trip cost</h2><p class="cp">'+esc(mgCostStory(D))+'</p></div>'
    +'<div class="ctiles">'+tile(esc(mgR(total)),'Total spend','big')+tile(esc(mgR(Math.round(total/tw))),'Per person ('+tw+' travellers)')+tile(esc(mgR(stay)),'Stays')+tile(esc(mgR(daily)),'Everything else')+'</div>'
    +'<div class="crow"><div class="cdn">'+mgDonut(items,daily)+'</div><ul class="cleg"><li class="h">Everyday spend by category <small>(stays shown separately)</small></li>'+leg+'</ul></div>'
    +'<div class="cbars"><h3>Day by day <small>everyday spend, stays excluded</small></h3>'+mgBars(D)+'</div>'
    +'<div class="cfam"><h3>Who paid, who owes</h3><div class="fams">'+fam+'</div><div class="ctr">'+tr+'</div></div>'
    +'<p class="csign">Thanks for the ride. See you on the next loop.</p>'+mgFoot()+'</section>';
 }
-function mgBuild(){
-  const D=mgData();const counts={};MG.ph.forEach(p=>{counts[p.day]=(counts[p.day]||0)+1;});
-  const pages=[mgCover(D),mgGlance(D)];
-  const extra=[];
-  D.days.forEach(dd=>{extra.push(...dd.ph.slice(6));dd.ph=dd.ph.slice(0,6);pages.push(mgDayPage(D,dd));});
-  mgAlbum(D,extra).forEach(x=>pages.push(x));
+function mgFontCss(){const f=MG.font;return f==='Georgia (no download)'?"Georgia,'Times New Roman','Noto Serif',serif":"'"+f+"',Georgia,'Times New Roman','Noto Serif',serif";}
+function mgLoadFont(){
+  const f=MG.font,sp=MG_FONTS[f],css=mgFontCss();
+  document.getElementById('mag').style.setProperty('--mgf',css);const mh=document.getElementById('mgmeasure');if(mh)mh.style.setProperty('--mgf',css);
+  if(!sp)return Promise.resolve();
+  let l=document.getElementById('mgfont');if(!l){l=document.createElement('link');l.id='mgfont';l.rel='stylesheet';document.head.appendChild(l);}
+  const href='https://fonts.googleapis.com/css2?family='+f.replace(/ /g,'+')+':'+sp+'&display=swap';if(l.getAttribute('href')!==href)l.setAttribute('href',href);
+  const q=['400 12pt "'+f+'"','700 12pt "'+f+'"','italic 400 12pt "'+f+'"'].map(s=>document.fonts.load(s).catch(()=>{}));
+  return Promise.race([Promise.all(q),new Promise(r=>setTimeout(r,5000))]);
+}
+async function mgBuild(){
+  await mgLoadFont();
+  let host=document.getElementById('mgmeasure');if(!host){host=document.createElement('div');host.id='mgmeasure';document.body.appendChild(host);}
+  host.style.setProperty('--mgf',mgFontCss());
+  const D=mgData(),pages=[mgCover(D),mgGlance(D)],zone=()=>host.querySelector('.pzone').clientHeight/PXMM;
+  host.innerHTML=mgDayC(D.days[0],'x').replace('{{Z}}','').replace('{{n}}','00');const Hc=zone();
+  D.days.forEach(dd=>{
+    const head=mgHead(dd),p1=mgDay1(D,dd,head);
+    host.innerHTML=p1.replace('{{Z}}','').replace('{{n}}','00');const H1=zone();
+    const rows=mgPack(dd.ph,186),bins=[[]];let used=0,pi=0;
+    rows.forEach(r=>{const oh=r.h+MG_CAPH+MG_ROWG,cap=pi===0?H1:Hc;if(used+oh>cap){pi++;bins.push([]);used=0;}bins[pi].push(r);used+=oh;});
+    let fill=bins[0].map(mgRowHtml).join('');
+    if(!dd.ph.length){const sl=(dd.d.stay||'').split('.')[0];fill='<div class="dvoid"><span>WHERE WE SLEPT</span><b>'+esc(sl||'On the road')+'</b></div>';}
+    pages.push(p1.replace('{{Z}}',()=>fill));
+    for(let k=1;k<bins.length;k++){const f2=bins[k].map(mgRowHtml).join('');pages.push(mgDayC(dd,head).replace('{{Z}}',()=>f2));}
+  });
   const f=mgFood(D);if(f)pages.push(f);
   pages.push(mgCost(D));
+  host.innerHTML='';
   return pages.map((h,i)=>h.replace('{{n}}',p2(i+1))).join('');
 }
 
 /* --- Screens --- */
+function mgKm(i){const road=(typeof ROAD!=='undefined'&&typeof roadKey==='function')?ROAD[roadKey(i)]:null;let km=road&&road.km?road.km:0;if(!km){const m=/(\d+)\s*km/.exec(DAYS[i].pdf||'');km=m?+m[1]:0;}return km;}
 function mgRender(){
   const el=document.getElementById('mag');if(!el)return;
   let h='<div class="mgui"><div class="mgtop"><button type="button" class="btn" data-mg="close">Close</button><b>Trip magazine</b><span></span></div>';
@@ -2472,7 +2632,8 @@ function mgRender(){
          +'<input type="text" data-mg-cap="'+k+'" placeholder="Caption (optional). Default: '+esc(mgLabel(p))+'" value="'+esc(p.cap||'')+'"></div></div>';});
       h+='</div></section>';
     }
-    h+='<section class="card mgc"><h3>Title</h3><label for="mgT">Magazine title</label><input id="mgT" type="text" value="'+esc(MG.title)+'"><label for="mgS">Tagline</label><input id="mgS" type="text" value="'+esc(MG.sub)+'"><label for="mgC">Crew line on the cover</label><input id="mgC" type="text" placeholder="Raghavendra’s family  ·  Yeshwanth’s family" value="'+esc(MG.crew)+'">'
+    h+='<section class="card mgc"><h3>Title and style</h3><label for="mgF">Font (used on every page)</label><select id="mgF">'+Object.keys(MG_FONTS).map(f=>'<option'+(f===MG.font?' selected':'')+'>'+esc(f)+'</option>').join('')+'</select><label for="mgT">Magazine title</label><input id="mgT" type="text" value="'+esc(MG.title)+'"><label for="mgS">Tagline</label><input id="mgS" type="text" value="'+esc(MG.sub)+'"><label for="mgC">Crew line on the cover</label><input id="mgC" type="text" placeholder="Raghavendra’s family  ·  Yeshwanth’s family" value="'+esc(MG.crew)+'">'
+      +'<h3 style="margin-top:16px">Page headlines</h3><p class="msg">Each day’s page is named after the place or the big moment. Only long travel days keep a “A to B” name. Edit any headline you like.</p>'+(()=>{const D0=mgData();return DAYS.map((d,i)=>{const hd=mgHead({i,d,km:mgKm(i)});return '<div class="mgdayed"><label for="mgH'+i+'">Day '+(i+1)+', '+esc(d.date)+'</label><input id="mgH'+i+'" type="text" data-mg-h="'+i+'" placeholder="'+esc(hd)+'" value="'+esc(MG.heads[i]||'')+'"><label for="mgS'+i+'">Write-up for the day (I drafted it from your entries, edit freely)</label><textarea id="mgS'+i+'" rows="5" data-mg-s="'+i+'">'+esc(MG.stories[i]!==undefined?MG.stories[i]:mgStory(D0,D0.days[i],MG.heads[i]||hd))+'</textarea></div>';}).join('');})()
       +'<div class="btns" style="margin-top:12px"><button type="button" class="btn primary" data-mg="make">Make the magazine</button></div>'+(MG.ph.length?'':'<p class="msg">You can also make it without photos and add them later.</p>')+(MG.err?'<p class="msg s-behind">'+esc(MG.err)+'</p>':'')+'</section></div>';
   }else{
     h+='<div class="mgbar"><button type="button" class="btn" data-mg="back">Back to photos</button><button type="button" class="btn primary" data-mg="print">Save as PDF</button></div><p class="msg mghint">In the print window, choose <b>Save as PDF</b>, paper <b>A4</b>, margins <b>None</b>. Then share the file to the group.</p></div><div class="mgpages" id="mgpages">'+MG.pages+'</div>';
@@ -2484,7 +2645,7 @@ function mgZoom(){const e=document.getElementById('mgpages');if(e)e.style.zoom=M
 window.addEventListener('resize',mgZoom);
 function mgOpen(){
   if(mode!=='live'){alert('Switch to Live trip first (More tab), so the magazine uses your real entries.');return;}
-  MG.on=true;MG.step=MG.ph.length?'review':'pick';const el=document.getElementById('mag');el.classList.add('on');document.body.style.overflow='hidden';el.scrollTop=0;mgRender();
+  MG.on=true;mgLoadFont();MG.step=MG.ph.length?'review':'pick';const el=document.getElementById('mag');el.classList.add('on');document.body.style.overflow='hidden';el.scrollTop=0;mgRender();
 }
 function mgClose(){MG.on=false;const el=document.getElementById('mag');el.classList.remove('on');document.body.style.overflow='';}
 async function mgAdd(files){
@@ -2496,7 +2657,7 @@ async function mgAdd(files){
     try{const buf=await f.arrayBuffer(),ex=mgExif(buf);let t=ex.t||null,ts='exif';
       if(!t&&f.lastModified){t=isoOf(Math.floor(f.lastModified/60000)+330);ts='file';}
       const e=await mgEncode(f,1800,.82,360);
-      const p={id:'ph'+Date.now().toString(36)+i,big:e.big,th:e.th,t,ts,lat:ex.lat==null?null:ex.lat,lng:ex.lng==null?null:ex.lng,cap:'',name:f.name};
+      const p={id:'ph'+Date.now().toString(36)+i,big:e.big,th:e.th,tiny:e.tiny,t,ts,lat:ex.lat==null?null:ex.lat,lng:ex.lng==null?null:ex.lng,cap:'',name:f.name};
       if(p.lat!=null)gps++;mgPlace(p);MG.ph.push(p);
     }catch(x){bad++;}}
   MG.busy='';MG.step='review';
@@ -2505,18 +2666,21 @@ async function mgAdd(files){
 }
 document.addEventListener('change',e=>{const t=e.target;if(!t)return;
   if(t.id==='magFiles'){const fs=t.files;mgAdd(fs);return;}
+  if(t.id==='mgF'){MG.font=t.value;mgLoadFont();return;}
   if(t.dataset&&t.dataset.mgSel){const p=MG.ph[+t.dataset.i];if(!p)return;
     if(t.dataset.mgSel==='day'){p.day=+t.value;const st=DAYS[p.day].stops,n=p.t?minOfIso(p.t):null;let pick=st[0];if(n!=null&&mgDayOf(p.t)===p.day)st.forEach(s=>{if(s.min<=n)pick=s;});p.sid=pick.id;p.lat=null;p.lng=null;p.how='manual';p.dist=0;}
     else{p.sid=t.value||null;p.how='manual';p.dist=0;if(p.sid){const s=mgStop(p.sid);if(s){p.lat=s.ll[0];p.lng=s.ll[1];}}else{p.lat=null;p.lng=null;}}
     mgRender();}});
 document.addEventListener('input',e=>{const t=e.target;if(!t)return;
   if(t.dataset&&t.dataset.mgCap!=null){const p=MG.ph[+t.dataset.mgCap];if(p)p.cap=t.value.slice(0,80);}
+  else if(t.dataset&&t.dataset.mgH!=null)MG.heads[+t.dataset.mgH]=t.value;
+  else if(t.dataset&&t.dataset.mgS!=null)MG.stories[+t.dataset.mgS]=t.value;
   else if(t.id==='mgT')MG.title=t.value;else if(t.id==='mgS')MG.sub=t.value;else if(t.id==='mgC')MG.crew=t.value;});
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-mg]');if(!t)return;const a=t.dataset.mg,k=+t.dataset.i;
   if(a==='open')mgOpen();else if(a==='close')mgClose();
   else if(a==='rm'){MG.ph.splice(k,1);if(MG.cover&&!MG.ph.some(p=>p.id===MG.cover))MG.cover=null;mgRender();}
   else if(a==='cover'){MG.cover=MG.ph[k].id;mgRender();}
-  else if(a==='make'){MG.err='';MG.busy='Building your magazine...';mgRender();setTimeout(()=>{try{MG.pages=mgBuild();MG.step='preview';MG.busy='';mgRender();document.getElementById('mag').scrollTop=0;}catch(x){MG.busy='';MG.err='Could not build the magazine: '+(x&&x.message||x);mgRender();}},60);}
+  else if(a==='make'){MG.err='';MG.busy='Building your magazine...';mgRender();setTimeout(()=>{mgBuild().then(pg=>{MG.pages=pg;MG.step='preview';MG.busy='';mgRender();document.getElementById('mag').scrollTop=0;}).catch(x=>{MG.busy='';MG.err='Could not build the magazine: '+(x&&x.message||x);mgRender();});},60);}
   else if(a==='back'){MG.step='review';mgRender();}
   else if(a==='print'){window.print();}
 });
