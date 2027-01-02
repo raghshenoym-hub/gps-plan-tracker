@@ -807,6 +807,12 @@ footer{padding:0 4px 8px}
 .mgdayc .pzone{justify-content:space-evenly}
 .zm{margin:0 auto}
 </style>
+<style id="magcss9">
+.mgday .dnum,.mgday .dband.ph .dnum{color:#f3e6c6;font-weight:700;-webkit-text-stroke:.55mm #000;paint-order:stroke fill;text-shadow:none;opacity:1}
+.mgday .dband.ph .dnum{font-size:50pt;top:5mm;right:9mm}
+.mgdayc .dcband i{color:#f3e6c6;-webkit-text-stroke:.3mm #000;paint-order:stroke fill}
+.mgday .dband.ph::before{background:linear-gradient(to bottom,rgba(10,20,36,.55) 0,rgba(10,20,36,0) 26%),linear-gradient(to top,rgba(10,20,36,.9) 0,rgba(10,20,36,.62) 26%,rgba(10,20,36,.12) 52%,rgba(10,20,36,0) 100%)}
+</style>
 <div id="mag" aria-label="Trip magazine"></div>
 <script>
 /* ===== Plan data ===== */
@@ -2521,7 +2527,7 @@ function mgData(){
     const spent=ex.reduce((a,e)=>a+e.amt,0),stay=ex.filter(e=>e.cat==='stay').reduce((a,e)=>a+e.amt,0);
     const road=(typeof ROAD!=='undefined'&&typeof roadKey==='function')?ROAD[roadKey(i)]:null;let km=road&&road.km?road.km:0;if(!km){const m=/(\d+)\s*km/.exec(d.pdf||'');km=m?+m[1]:0;}
     const gk=mgGpsKm()[i];if(gk&&gk>=0.6*km)km=gk;
-    return {i,d,dt,rows,done,ex,lg,spent,stay,km,ph:MG.ph.filter(p=>p.day===i).sort((a,b)=>(a.t||'')<(b.t||'')?-1:1),col:MG_COL[i%MG_COL.length]};
+    return {i,d,dt,rows,done,ex,lg,spent,stay,km,ph:MG.ph.filter(p=>p.day===i).sort(mgByTime),col:MG_COL[i%MG_COL.length]};
   });
   const sum=days.reduce((a,d)=>a+d.km,0),T=mgTotalKm();let totalKm=sum;
   if(T>0){totalKm=T;if(sum>0){const f=T/sum;days.forEach(d=>{d.km=d.km*f;});}}
@@ -2704,6 +2710,8 @@ function mgHeroHtml(p){
   const ar=p.big.w/p.big.h;let h=80,w=h*ar;if(w>186){w=186;h=w/ar;}
   return '<div class="dhero"><img class="hbg" src="'+p.tiny.url+'" alt=""><div class="hfr"><img src="'+p.big.url+'" alt="" style="width:'+w.toFixed(1)+'mm;height:'+h.toFixed(1)+'mm"></div><div class="hcap">'+esc(mgCap(p))+'</div></div>';
 }
+const mgTk=p=>p.t||'9999';
+function mgByTime(a,b){const x=mgTk(a),y=mgTk(b);return x<y?-1:(x>y?1:(a.ord||0)-(b.ord||0));}
 function mgSecDefault(day,sid){if(!sid)return 'Along the way';const s=mgStop(sid);return s?mgClean(s.name):'Along the way';}
 const mgFig=(p,w,h)=>'<figure style="width:'+w.toFixed(2)+'mm"><img src="'+p.big.url+'" alt="" style="width:'+w.toFixed(2)+'mm;height:'+h.toFixed(2)+'mm"><figcaption>'+esc(mgCap(p))+'</figcaption></figure>';
 const mgAr=p=>p.big.w/p.big.h;
@@ -2720,7 +2728,7 @@ function mgLayRow(ps,W){
   return {h:h+MG_CAPH+MG_ROWG,html:'<div class="prow">'+ps.map(p=>mgFig(p,h*mgAr(p),h)).join('')+'</div>'};
 }
 function mgLayMosaic(ps,flip,W){
-  const G=3,o=ps.slice().sort((a,b)=>b.big.w*b.big.h-a.big.w*a.big.h),A=o[0],B=o[1],C=o[2],arA=mgAr(A),s=1/mgAr(B)+1/mgAr(C);
+  const G=3,o=ps.slice().sort(mgByTime),A=flip?o[2]:o[0],B=flip?o[0]:o[1],C=flip?o[1]:o[2],arA=mgAr(A),s=1/mgAr(B)+1/mgAr(C);
   let x=(W-G+(MG_CAPH+G)/s)/(arA+1/s);x=Math.min(x,128);
   const wR=(x-MG_CAPH-G)/s,hB=wR/mgAr(B),hC=wR/mgAr(C);
   const big='<div class="mcol">'+mgFig(A,x*arA,x)+'</div>',st='<div class="mcol">'+mgFig(B,wR,hB)+mgFig(C,wR,hC)+'</div>';
@@ -2738,11 +2746,12 @@ function mgLayout(list,W){
   return out;
 }
 function mgSections(dd,list){
-  const W=186,g=new Map();
+  const W=186,g=new Map();list=list.slice().sort(mgByTime);
   list.forEach(p=>{const k=p.sid||'';if(!g.has(k))g.set(k,[]);g.get(k).push(p);});
   let groups=[...g.entries()].map(([k,ps])=>({k,ps}));
   if(groups.length>2){const loose=groups.filter(x=>x.ps.length===1&&!(MG.secs[dd.i+'|'+x.k]||'').trim());
-    if(loose.length>1){const all=[];loose.forEach(x=>all.push(...x.ps));all.sort((a,b)=>(a.t||'')<(b.t||'')?-1:1);groups=groups.filter(x=>loose.indexOf(x)<0);groups.push({k:'',ps:all,merged:true});}}
+    if(loose.length>1){const all=[];loose.forEach(x=>all.push(...x.ps));all.sort(mgByTime);groups=groups.filter(x=>loose.indexOf(x)<0);groups.push({k:'',ps:all,merged:true});}}
+  groups.forEach(x=>x.ps.sort(mgByTime));groups.sort((a,b)=>mgByTime(a.ps[0],b.ps[0]));
   const units=[];
   groups.forEach(gp=>{
     const key=dd.i+'|'+gp.k,title=(MG.secs[key]||'').trim()||mgSecDefault(dd.i,gp.k),st=gp.k&&!gp.merged?mgStop(gp.k):null;
@@ -2838,7 +2847,7 @@ async function mgBuild(){
 function mgKm(i){const road=(typeof ROAD!=='undefined'&&typeof roadKey==='function')?ROAD[roadKey(i)]:null;let km=road&&road.km?road.km:0;if(!km){const m=/(\d+)\s*km/.exec(DAYS[i].pdf||'');km=m?+m[1]:0;}return km;}
 function mgRender(){
   const el=document.getElementById('mag');if(!el)return;
-  let h='<div class="mgui"><div class="mgtop"><button type="button" class="btn" data-mg="close">Close</button><b>Trip magazine <small class="mgver">v25</small></b><button type="button" class="btn primary mgsave" data-mg="save">Save</button></div>';
+  let h='<div class="mgui"><div class="mgtop"><button type="button" class="btn" data-mg="close">Close</button><b>Trip magazine <small class="mgver">v26</small></b><button type="button" class="btn primary mgsave" data-mg="save">Save</button></div>';
   if(MG.step==='pick'||MG.step==='review'){
     h+='<section class="card mgc"><h2>Your trip magazine</h2><p class="msg">Pick up to '+MG_MAX+' photos from your gallery. I place each one on your route using where and when it was taken, shrink it for a sharp print, and lay out a magazine with a page for every day, a food diary and the trip cost at the end.</p>'
       +'<label class="btn primary mgpick" for="magFiles">'+(MG.ph.length?'Add more photos ('+MG.ph.length+' of '+MG_MAX+')':'Choose photos from gallery')+'</label><input id="magFiles" type="file" accept="image/*" multiple hidden>'
