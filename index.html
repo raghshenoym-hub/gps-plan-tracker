@@ -782,6 +782,21 @@ footer{padding:0 4px 8px}
 .mgglance .gp::first-letter,.dstory::first-letter{color:#b08d57}
 .tile b,.ctile b,.dstats b{color:#13233a}
 </style>
+<style id="magcss5">
+.mgc .svline{font-weight:600;color:#2f6b4f;padding:8px 10px;border-radius:10px;background:#eef5f0}
+.mgc .svline.bad{color:#8c2f2f;background:#f8e9e7}
+</style>
+<style id="magcss6">
+.mgday .dband.ph{display:block;padding:0;overflow:hidden;background:#13233a;border-bottom:1.2mm solid #b08d57}
+.mgday .dband.ph .hb{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mgday .dband.ph::before{content:'';position:absolute;inset:0;z-index:1;background:linear-gradient(to top,rgba(10,20,36,.9) 0,rgba(10,20,36,.62) 26%,rgba(10,20,36,.12) 52%,rgba(10,20,36,0) 100%)}
+.mgday .dband.ph::after{display:none}
+.mgday .dband.ph .dnum{z-index:2;top:6mm;right:10mm;font-size:44pt;color:#ecdcb8;text-shadow:0 1px 14px rgba(0,0,0,.55)}
+.mgday .dband.ph .dtt{position:absolute;z-index:2;left:12mm;right:12mm;bottom:8mm}
+.mgday .dband.ph h2{font-size:27pt;line-height:1.08;color:#fff;margin:1.5mm 0 0;text-shadow:0 1px 10px rgba(0,0,0,.5)}
+.mgday .dband.ph .dk{color:#e6d3a8}
+.mgday .dband.ph small{color:#e9e2d2}
+</style>
 <div id="mag" aria-label="Trip magazine"></div>
 <script>
 /* ===== Plan data ===== */
@@ -2340,14 +2355,14 @@ document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest
 try{setView(localStorage.getItem('kerala-view')||'plan',true);}catch(e){setView('plan',true);}
 
 /* ===== Trip magazine ===== */
-const MG={odo0:'',odo1:'',kmT:'1693',u:0,secs:{},capS:{},heroS:{},font:'Playfair Display',heads:[],stories:[],on:false,step:'pick',ph:[],title:'Kerala Loop',sub:'Nine days, one car and a lot of food',crew:'',cover:null,msg:'',busy:false,pages:'',err:''};
+const MG={nph:0,odo0:'',odo1:'',kmT:'1693',u:0,secs:{},capS:{},heroS:{},font:'Playfair Display',heads:[],stories:[],on:false,step:'pick',ph:[],title:'Kerala Loop',sub:'Nine days, one car and a lot of food',crew:'',cover:null,msg:'',busy:false,pages:'',err:''};
 const MG_MAX=40;
 const MG_FONTS={'Playfair Display':'ital,wght@0,400;0,700;1,400;1,700','Lora':'ital,wght@0,400;0,700;1,400;1,700','Merriweather':'ital,wght@0,400;0,700;1,400;1,700','EB Garamond':'ital,wght@0,400;0,700;1,400;1,700','Libre Baskerville':'ital,wght@0,400;0,700;1,400','Georgia (no download)':null};
 
 /* --- Saved magazine text: survives closing the app and upgrades --- */
 const MG_LS='kerala-mag-v1';
 const mgKey=p=>(p.name||'')+'|'+(p.t||'');
-function mgSnap(){return {v:1,u:MG.u,font:MG.font,title:MG.title,sub:MG.sub,crew:MG.crew,odo0:MG.odo0,odo1:MG.odo1,kmT:MG.kmT,cover:MG.cover,heads:MG.heads,stories:MG.stories,secs:MG.secs,capS:MG.capS,heroS:MG.heroS};}
+function mgSnap(){MG.nph=MG.ph.length;return {v:1,u:MG.u,font:MG.font,title:MG.title,sub:MG.sub,crew:MG.crew,odo0:MG.odo0,odo1:MG.odo1,kmT:MG.kmT,cover:MG.cover,nph:MG.nph,heads:MG.heads,stories:MG.stories,secs:MG.secs,capS:MG.capS,heroS:MG.heroS};}
 let MG_ST=null;
 function mgSave(){MG.u=Date.now();clearTimeout(MG_ST);MG_ST=setTimeout(()=>{const o=mgSnap();try{localStorage.setItem(MG_LS,JSON.stringify(o));}catch(e){}try{putKV('~cfg~mag',o);}catch(e){}},350);}
 function mgLoad(){
@@ -2357,6 +2372,7 @@ function mgLoad(){
   ['font','title','sub','crew'].forEach(k=>{if(typeof o[k]==='string'&&o[k])MG[k]=o[k];});
   ['odo0','odo1','kmT'].forEach(k=>{if(typeof o[k]==='string')MG[k]=o[k];});
   if(o.cover)MG.cover=o.cover;
+  if(typeof o.nph==='number')MG.nph=o.nph;
   if(!MG_FONTS.hasOwnProperty(MG.font))MG.font='Playfair Display';
   ['heads','stories'].forEach(k=>{if(Array.isArray(o[k]))MG[k]=o[k].slice();});
   ['secs','capS','heroS'].forEach(k=>{if(o[k]&&typeof o[k]==='object')MG[k]=Object.assign({},o[k]);});
@@ -2367,12 +2383,49 @@ mgLoad();
 /* --- Photos are kept on this phone too (IndexedDB), so closing the app or upgrading never loses them --- */
 let MG_DB=null,MG_PHL=false;
 function mgDb(){return MG_DB||(MG_DB=new Promise((ok,no)=>{try{const r=indexedDB.open('kerala-mag',1);r.onupgradeneeded=()=>r.result.createObjectStore('ph',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}catch(e){no(e);}}));}
-function mgPhPut(p){mgDb().then(db=>{const tx=db.transaction('ph','readwrite');tx.objectStore('ph').put(JSON.parse(JSON.stringify(p)));}).catch(()=>{});}
+MG.sv={ok:new Set(),pend:0,err:''};let MG_Q=Promise.resolve();
+function mgSvText(){
+  const n=MG.ph.length;if(!n)return MG.sv.err?'⚠ '+MG.sv.err:'';
+  if(MG.sv.err)return '⚠ Could not keep your photos on this phone ('+MG.sv.err+'). Save the PDF before you close this page.';
+  if(MG.sv.pend>0)return 'Saving your photos on this phone...';
+  const k=MG.ph.filter(p=>MG.sv.ok.has(p.id)).length;
+  return k===n?'✓ Your text and all '+n+' photos are saved on this phone'+(MG.sv.at?' (last saved '+MG.sv.at+')':'')+'. Closing the app will not lose them.':'⚠ Only '+k+' of '+n+' photos are saved on this phone. Save the PDF before you close this page.';
+}
+async function mgSaveNow(){
+  const b=document.getElementById('mgSaveB');if(b){b.disabled=true;b.textContent='Saving...';}
+  let ok=true;MG.u=Date.now();clearTimeout(MG_ST);const o=mgSnap();
+  try{localStorage.setItem(MG_LS,JSON.stringify(o));ok=localStorage.getItem(MG_LS)!==null;}catch(e){ok=false;}
+  try{putKV('~cfg~mag',o);}catch(e){}
+  MG.sv.ok.clear();MG.ph.forEach(q=>mgPhPut(q));
+  await MG_Q;
+  MG.sv.at=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:false});
+  mgSvUpdate();
+  const bad=!ok||!!MG.sv.err||MG.ph.some(q=>!MG.sv.ok.has(q.id));
+  const b2=document.getElementById('mgSaveB');if(b2){b2.disabled=false;b2.textContent=bad?'Not saved':'Saved ✓ '+MG.sv.at;setTimeout(()=>{const x=document.getElementById('mgSaveB');if(x)x.textContent='Save';},3500);}
+}
+function mgSvUpdate(){const e=document.getElementById('mgSv');if(e){const t=mgSvText();e.textContent=t;e.className='msg svline'+(t.charAt(0)==='⚠'?' bad':'');}}
+window.addEventListener('beforeunload',e=>{if(MG.ph.length&&(MG.sv.err||MG.sv.pend>0||MG.ph.some(p=>!MG.sv.ok.has(p.id)))){e.preventDefault();e.returnValue='';}});
+function mgPhPut(p){MG.sv.pend++;MG_Q=MG_Q.then(()=>mgPhPutNow(p)).catch(()=>{});mgSvUpdate();}
+async function mgPhPutNow(p){
+  try{if(!p.big.blob)p.big.blob=await (await fetch(p.big.url)).blob();
+    const rec=Object.assign({},p,{big:{blob:p.big.blob,w:p.big.w,h:p.big.h}});
+    const db=await mgDb();
+    await new Promise((ok,no)=>{const tx=db.transaction('ph','readwrite');tx.objectStore('ph').put(rec);tx.oncomplete=ok;tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error||new Error('save was cancelled'));});
+    MG.sv.ok.add(p.id);MG.sv.err='';
+  }catch(e){MG.sv.err=(e&&e.name==='QuotaExceededError')?'this browser ran out of space for the page':((e&&e.message)||String(e));}
+  MG.sv.pend=Math.max(0,MG.sv.pend-1);mgSvUpdate();
+}
 let MG_PT={};function mgPhPutSoon(p){clearTimeout(MG_PT[p.id]);MG_PT[p.id]=setTimeout(()=>mgPhPut(p),600);}
-function mgPhDel(id){mgDb().then(db=>{db.transaction('ph','readwrite').objectStore('ph').delete(id);}).catch(()=>{});}
+function mgPhDel(id){MG.sv.ok.delete(id);mgDb().then(db=>{db.transaction('ph','readwrite').objectStore('ph').delete(id);}).catch(()=>{});}
 function mgPhLoad(){
   if(MG_PHL||MG.ph.length)return Promise.resolve(false);MG_PHL=true;
-  return mgDb().then(db=>new Promise(ok=>{const r=db.transaction('ph').objectStore('ph').getAll();r.onsuccess=()=>{const a=(r.result||[]).sort((x,y)=>(x.ord||0)-(y.ord||0));if(a.length&&!MG.ph.length){MG.ph=a.slice(0,MG_MAX);if(MG.cover&&!MG.ph.some(q=>q.id===MG.cover))MG.cover=null;}ok(a.length>0);};r.onerror=()=>ok(false);})).catch(()=>false);
+  return mgDb().then(db=>new Promise(ok=>{const r=db.transaction('ph').objectStore('ph').getAll();
+    r.onsuccess=()=>{const a=(r.result||[]).sort((x,y)=>(x.ord||0)-(y.ord||0));
+      a.forEach(q=>{if(q.big&&q.big.blob){q.big={url:URL.createObjectURL(q.big.blob),w:q.big.w,h:q.big.h,blob:q.big.blob};}});
+      if(a.length&&!MG.ph.length){MG.ph=a.slice(0,MG_MAX);MG.ph.forEach(q=>MG.sv.ok.add(q.id));if(MG.cover&&!MG.ph.some(q=>q.id===MG.cover))MG.cover=null;}
+      else if(!a.length&&MG.nph>0)MG.sv.err='your browser removed the photos saved here. This happens when site data is cleared or the page was opened in a private tab';
+      ok(a.length>0);};
+    r.onerror=()=>{MG.sv.err='the saved photos could not be read';ok(false);};})).catch(e=>{MG.sv.err='this browser does not allow saving here';return false;});
 }
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
 const PXMM=96/25.4;
@@ -2507,8 +2560,9 @@ function mgBars(D){
 /* --- Pages --- */
 const mgImg=(p,c)=>'<img class="'+(c||'')+'" src="'+p.big.url+'" alt="">';
 function mgFoot(){return '<div class="mgfoot"><span>KERALA LOOP &nbsp;·&nbsp; DEC 2026</span><b>{{n}}</b></div>';}
+function mgBestScenic(){let b=null;MG.ph.forEach(p=>{if(!b||(p.sc||0)>(b.sc||0))b=p;});return b;}
 function mgCover(D){
-  const cp=MG.ph.find(p=>p.id===MG.cover)||MG.ph[0],P=D.P,crew=MG.crew||P.map(p=>p.name+"'s family").join('  ·  ');
+  const cp=MG.ph.find(p=>p.id===MG.cover)||mgBestScenic(),P=D.P,crew=MG.crew||P.map(p=>p.name+"'s family").join('  ·  ');
   let ph='';
   if(cp){const AW=186,AH=150,ar=cp.big.w/cp.big.h,pad=2.4;let w=Math.min(AW-pad*2,(AH-pad*2)*ar),hh=w/ar;ph='<div class="cphoto"><div class="cf" style="padding:'+pad+'mm"><img src="'+cp.big.url+'" alt="" style="width:'+w.toFixed(1)+'mm;height:'+hh.toFixed(1)+'mm"></div></div>';}
   return '<section class="pg mgcover">'+(cp?'<img class="bgimg" src="'+cp.tiny.url+'" alt="">':'<div class="bgimg nophoto"></div>')+'<div class="shade"></div>'
@@ -2601,8 +2655,9 @@ function mgDay1(D,dd,head,hero){
   const stats='<div class="dstats"><div><b>'+dd.done.length+'/'+dd.rows.length+'</b><span>stops</span></div><div><b>'+(dd.km?'≈'+Math.round(dd.km):'–')+'</b><span>km</span></div><div><b>'+(dd.spent?esc('₹'+mgK(dd.spent)):'–')+'</b><span>spent</span></div></div>';
   const cih=ci?'<div class="ci"><div class="cik"><i>★</i> '+(ci.done?'CHECKED IN':'CHECK-IN')+'</div><b class="cih">'+esc(ci.hotel)+'</b><span class="cip">'+esc(ci.place)+'</span><div class="cid"><span>'+esc(ci.when)+'</span><span>'+esc(ci.time)+'</span></div><small>'+ci.n+' night'+(ci.n>1?'s':'')+(ci.out?' · check-out '+esc(ci.out):'')+'</small></div>':'';
   const route=(head!==dd.d.title?dd.d.title:'')+(dd.d.pdf&&dd.d.pdf!=='local, rest day'?(head!==dd.d.title?' · ':'')+dd.d.pdf.replace(/^about /i,'≈ '):'');
-  return '<section class="pg mgday" style="--c:'+dd.col+'"><div class="dband"><div class="dnum">'+p2(dd.i+1)+'</div><div class="dtt"><span class="dk">'+esc((dd.d.dow+' '+dd.d.date+' 2026').toUpperCase())+'</span><h2>'+esc(head)+'</h2>'+(route?'<small>'+esc(route)+'</small>':'')+'</div></div>'
-   +(hero?mgHeroHtml(hero):'')+'<p class="dstory">'+esc(mgStoryFor(D,dd,head))+'</p><div class="dtext"><div class="dcol1"><h3>'+(any?'How the day went':'The plan for the day')+'</h3><ol class="mgtl">'+tl+'</ol>'+notes+'</div><div class="dcol2">'+cih+stats+money+quote+'</div></div>'
+  const wideHero=hero&&mgAr(hero)>=1.25;
+  return '<section class="pg mgday" style="--c:'+dd.col+'">'+(wideHero?mgBanner(hero,dd,head,route):'<div class="dband"><div class="dnum">'+p2(dd.i+1)+'</div><div class="dtt"><span class="dk">'+esc((dd.d.dow+' '+dd.d.date+' 2026').toUpperCase())+'</span><h2>'+esc(head)+'</h2>'+(route?'<small>'+esc(route)+'</small>':'')+'</div></div>')
+   +(hero&&!wideHero?mgHeroHtml(hero):'')+'<p class="dstory">'+esc(mgStoryFor(D,dd,head))+'</p><div class="dtext"><div class="dcol1"><h3>'+(any?'How the day went':'The plan for the day')+'</h3><ol class="mgtl">'+tl+'</ol>'+notes+'</div><div class="dcol2">'+cih+stats+money+quote+'</div></div>'
    +'<div class="pzone">{{Z}}</div>'+mgFoot()+'</section>';
 }
 function mgDayC(dd,head){
@@ -2610,7 +2665,27 @@ function mgDayC(dd,head){
 }
 
 /* --- Hero photo and photo sections --- */
-function mgHeroOf(dd){const l=dd.ph;if(!l.length)return null;const f=l.find(p=>p.hero);if(f)return f;let b=null,bs=-1;l.forEach(p=>{const ar=p.big.w/p.big.h,s=p.big.w*p.big.h*(ar>=1.2&&ar<=2.4?1.25:1);if(s>bs){bs=s;b=p;}});return b;}
+async function mgScore(p){
+  try{const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=p.th.url;});
+    const W=80,H=Math.max(8,Math.round(W*img.naturalHeight/img.naturalWidth)),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(img,0,0,W,H);
+    const d=x.getImageData(0,0,W,H).data;let n=0,skin=0,sc=0,sat=0,sum=0,sq=0;
+    for(let i=0;i<d.length;i+=4){const r=d[i],g=d[i+1],b=d[i+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=.299*r+.587*g+.114*b;n++;sum+=l;sq+=l*l;sat+=mx?(mx-mn)/mx:0;
+      const cb=128-.168736*r-.331264*g+.5*b,cr=128+.5*r-.418688*g-.081312*b;
+      if(cr>135&&cr<173&&cb>77&&cb<127&&r>95&&g>40&&b>20&&r>g&&r>b&&(mx-mn)>15)skin++;
+      else if((b>r+18&&b>=g-6)||(g>r+10&&g>=b-4)||(g>r&&b>r+8))sc++;}
+    const m=sum/n,sd=Math.sqrt(Math.max(0,sq/n-m*m)),ar=p.big.w/p.big.h;
+    let s=2.2*sc/n+.8*sat/n+.6*Math.min(1,sd/60)-5*skin/n+(ar>=1.3?.6:(ar<.95?-1.5:0))+(m<45?-1:0)+(m>225?-.6:0);
+    try{if(window.FaceDetector){const f=await new FaceDetector({fastMode:true,maxDetectedFaces:8}).detect(img),area=img.naturalWidth*img.naturalHeight,bg=f.filter(q=>q.boundingBox.width*q.boundingBox.height>.008*area).length;s-=bg>=2?4:(bg===1?1.6:0);}}catch(e){}
+    return Math.round(s*100)/100;
+  }catch(e){return 0;}
+}
+async function mgScoreAll(){for(const p of MG.ph){if(typeof p.sc!=='number'){p.sc=await mgScore(p);mgPhPutSoon(p);}}}
+function mgHeroOf(dd){const l=dd.ph;if(!l.length)return null;const f=l.find(p=>p.hero);if(f)return f;
+  const wide=l.filter(p=>mgAr(p)>=1.25),pool=wide.length?wide:l;let b=null;pool.forEach(p=>{if(!b||(p.sc||0)>(b.sc||0))b=p;});return b;}
+function mgBanner(p,dd,head,route){
+  const ar=mgAr(p),H=Math.max(100,Math.min(132,210/ar));
+  return '<div class="dband ph" style="height:'+H.toFixed(1)+'mm"><img class="hb" src="'+p.big.url+'" alt=""><div class="dnum">'+p2(dd.i+1)+'</div><div class="dtt"><span class="dk">'+esc((dd.d.dow+' '+dd.d.date+' 2026').toUpperCase())+'</span><h2>'+esc(head)+'</h2>'+(route?'<small>'+esc(route)+'</small>':'')+'</div></div>';
+}
 function mgHeroHtml(p){
   const ar=p.big.w/p.big.h;let h=80,w=h*ar;if(w>186){w=186;h=w/ar;}
   return '<div class="dhero"><img class="hbg" src="'+p.tiny.url+'" alt=""><div class="hfr"><img src="'+p.big.url+'" alt="" style="width:'+w.toFixed(1)+'mm;height:'+h.toFixed(1)+'mm"></div><div class="hcap">'+esc(mgCap(p))+'</div></div>';
@@ -2718,6 +2793,7 @@ function mgLoadFont(){
   return Promise.race([Promise.all(q),new Promise(r=>setTimeout(r,5000))]);
 }
 async function mgBuild(){
+  await mgScoreAll();
   await mgLoadFont();
   let host=document.getElementById('mgmeasure');if(!host){host=document.createElement('div');host.id='mgmeasure';document.body.appendChild(host);}
   host.style.setProperty('--mgf',mgFontCss());
@@ -2743,13 +2819,13 @@ async function mgBuild(){
 function mgKm(i){const road=(typeof ROAD!=='undefined'&&typeof roadKey==='function')?ROAD[roadKey(i)]:null;let km=road&&road.km?road.km:0;if(!km){const m=/(\d+)\s*km/.exec(DAYS[i].pdf||'');km=m?+m[1]:0;}return km;}
 function mgRender(){
   const el=document.getElementById('mag');if(!el)return;
-  let h='<div class="mgui"><div class="mgtop"><button type="button" class="btn" data-mg="close">Close</button><b>Trip magazine</b><span></span></div>';
+  let h='<div class="mgui"><div class="mgtop"><button type="button" class="btn" data-mg="close">Close</button><b>Trip magazine</b><button type="button" class="btn primary" id="mgSaveB" data-mg="save">Save</button></div>';
   if(MG.step==='pick'||MG.step==='review'){
     h+='<section class="card mgc"><h2>Your trip magazine</h2><p class="msg">Pick up to '+MG_MAX+' photos from your gallery. I place each one on your route using where and when it was taken, shrink it for a sharp print, and lay out a magazine with a page for every day, a food diary and the trip cost at the end.</p>'
       +'<label class="btn primary mgpick" for="magFiles">'+(MG.ph.length?'Add more photos ('+MG.ph.length+' of '+MG_MAX+')':'Choose photos from gallery')+'</label><input id="magFiles" type="file" accept="image/*" multiple hidden>'
       +(MG.ph.length&&!MG.busy?'<button type="button" class="btn" style="width:100%;margin-top:8px;min-height:46px" data-mg="make">Make the magazine now</button>':'')+(MG.busy?'<p class="msg">'+esc(MG.busy)+'</p>':'')+(MG.msg?'<p class="msg">'+esc(MG.msg)+'</p>':'')+'</section>';
     if(MG.ph.length){
-      h+='<section class="card mgc"><h3>Check where each photo goes</h3><p class="msg">Tag <b>GPS</b> means the phone saved the location. <b>Time</b> means I used the time it was taken. Change the day or place if something looks off. Tap the star to pick the cover. Each day has one big hero photo; I choose one, or you can pick it. Photos at the same place form a section, and you can give that section a title.</p><div class="mglist">';
+      h+='<section class="card mgc"><h3>Check where each photo goes</h3><p class="msg svline'+(mgSvText().charAt(0)==='⚠'?' bad':'')+'" id="mgSv">'+esc(mgSvText())+'</p><p class="msg">Tag <b>GPS</b> means the phone saved the location. <b>Time</b> means I used the time it was taken. Change the day or place if something looks off. Tap the star to pick the cover. Each day has one big hero photo; I choose one, or you can pick it. Photos at the same place form a section, and you can give that section a title.</p><div class="mglist">';
       MG.ph.forEach((p,k)=>{const di=p.day,st=DAYS[di].stops;
         h+='<div class="mgph" data-i="'+k+'"><div class="th"><img src="'+p.th.url+'" alt=""><button type="button" class="star'+(MG.cover===p.id?' on':'')+'" data-mg="cover" data-i="'+k+'" aria-label="Use as cover">★</button></div>'
          +'<div class="fm"><div class="tg"><span class="chip s-'+(p.how==='gps'||p.how==='manual'?'ok':(p.how==='time'?'late':'idle'))+'">'+(p.how==='gps'?'GPS':(p.how==='manual'?'Set by you':(p.how==='time'?'Time':'Pick a day')))+'</span> <small>'+(p.t?esc(p.t.replace('T',' ')):'no date found')+'</small><button type="button" class="link" data-mg="rm" data-i="'+k+'">Remove</button></div>'
@@ -2775,7 +2851,7 @@ window.addEventListener('resize',mgZoom);
 function mgOpen(){
   if(mode!=='live'){alert('Switch to Live trip first (More tab), so the magazine uses your real entries.');return;}
   mgLoad();MG.on=true;mgLoadFont();MG.step=MG.ph.length?'review':'pick';const el=document.getElementById('mag');el.classList.add('on');document.body.style.overflow='hidden';el.scrollTop=0;mgRender();
-  mgPhLoad().then(f=>{if(f&&MG.ph.length){MG.step='review';MG.msg='Your '+MG.ph.length+' saved photos are back.';mgRender();}});
+  mgPhLoad().then(f=>{if(f&&MG.ph.length){MG.step='review';MG.msg='Your '+MG.ph.length+' saved photos are back.';}mgRender();});
 }
 function mgClose(){MG.on=false;const el=document.getElementById('mag');el.classList.remove('on');document.body.style.overflow='';}
 async function mgAdd(files){
@@ -2790,7 +2866,7 @@ async function mgAdd(files){
       const p={id:'ph'+Date.now().toString(36)+i,big:e.big,th:e.th,tiny:e.tiny,t,ts,lat:ex.lat==null?null:ex.lat,lng:ex.lng==null?null:ex.lng,cap:'',name:f.name};p.cap=MG.capS[mgKey(p)]||'';p.hero=!!MG.heroS[mgKey(p)];
       if(p.lat!=null)gps++;mgPlace(p);p.ord=Date.now()*100+i;MG.ph.push(p);mgPhPut(p);
     }catch(x){bad++;}}
-  MG.busy='';MG.step='review';
+  MG.busy='';MG.step='review';mgSave();
   MG.msg=(MG.msg?MG.msg+' ':'')+(gps<list.length-bad?(list.length-bad-gps)+' photo'+((list.length-bad-gps)>1?'s have':' has')+' no saved location, so I placed '+((list.length-bad-gps)>1?'them':'it')+' by time. To keep locations, pick photos through Files or Browse instead of the Photos picker. ':'')+(bad?bad+' could not be read (HEIC files are not supported, try JPEG). ':'');
   mgRender();
 }
@@ -2812,6 +2888,7 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest
   if(a==='open')mgOpen();else if(a==='close')mgClose();
   else if(a==='rm'){mgPhDel(MG.ph[k].id);MG.ph.splice(k,1);mgSave();if(MG.cover&&!MG.ph.some(p=>p.id===MG.cover))MG.cover=null;mgRender();}
   else if(a==='hero'){const p=MG.ph[k],on=!p.hero;MG.ph.forEach(q=>{if(q.day===p.day){q.hero=false;delete MG.heroS[mgKey(q)];}});if(on){p.hero=true;MG.heroS[mgKey(p)]=1;}MG.ph.forEach(q=>{if(q.day===p.day)mgPhPut(q);});mgSave();mgRender();}
+  else if(a==='save'){mgSaveNow();}
   else if(a==='rs'){delete MG.stories[k];mgSave();mgRender();}
   else if(a==='cover'){MG.cover=MG.ph[k].id;mgSave();mgRender();}
   else if(a==='make'){MG.err='';MG.busy='Building your magazine...';mgRender();setTimeout(()=>{mgBuild().then(pg=>{MG.pages=pg;MG.step='preview';MG.busy='';mgRender();document.getElementById('mag').scrollTop=0;}).catch(x=>{MG.busy='';MG.err='Could not build the magazine: '+(x&&x.message||x);mgRender();});},60);}
