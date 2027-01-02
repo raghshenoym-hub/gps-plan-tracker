@@ -2347,7 +2347,7 @@ const MG_FONTS={'Playfair Display':'ital,wght@0,400;0,700;1,400;1,700','Lora':'i
 /* --- Saved magazine text: survives closing the app and upgrades --- */
 const MG_LS='kerala-mag-v1';
 const mgKey=p=>(p.name||'')+'|'+(p.t||'');
-function mgSnap(){return {v:1,u:MG.u,font:MG.font,title:MG.title,sub:MG.sub,crew:MG.crew,odo0:MG.odo0,odo1:MG.odo1,kmT:MG.kmT,heads:MG.heads,stories:MG.stories,secs:MG.secs,capS:MG.capS,heroS:MG.heroS};}
+function mgSnap(){return {v:1,u:MG.u,font:MG.font,title:MG.title,sub:MG.sub,crew:MG.crew,odo0:MG.odo0,odo1:MG.odo1,kmT:MG.kmT,cover:MG.cover,heads:MG.heads,stories:MG.stories,secs:MG.secs,capS:MG.capS,heroS:MG.heroS};}
 let MG_ST=null;
 function mgSave(){MG.u=Date.now();clearTimeout(MG_ST);MG_ST=setTimeout(()=>{const o=mgSnap();try{localStorage.setItem(MG_LS,JSON.stringify(o));}catch(e){}try{putKV('~cfg~mag',o);}catch(e){}},350);}
 function mgLoad(){
@@ -2356,12 +2356,25 @@ function mgLoad(){
   const o=(a&&b)?((b.u||0)>(a.u||0)?b:a):(a||b);if(!o||(o.u||0)<=MG.u)return;
   ['font','title','sub','crew'].forEach(k=>{if(typeof o[k]==='string'&&o[k])MG[k]=o[k];});
   ['odo0','odo1','kmT'].forEach(k=>{if(typeof o[k]==='string')MG[k]=o[k];});
+  if(o.cover)MG.cover=o.cover;
   if(!MG_FONTS.hasOwnProperty(MG.font))MG.font='Playfair Display';
   ['heads','stories'].forEach(k=>{if(Array.isArray(o[k]))MG[k]=o[k].slice();});
   ['secs','capS','heroS'].forEach(k=>{if(o[k]&&typeof o[k]==='object')MG[k]=Object.assign({},o[k]);});
   MG.u=o.u||0;
 }
 mgLoad();
+
+/* --- Photos are kept on this phone too (IndexedDB), so closing the app or upgrading never loses them --- */
+let MG_DB=null,MG_PHL=false;
+function mgDb(){return MG_DB||(MG_DB=new Promise((ok,no)=>{try{const r=indexedDB.open('kerala-mag',1);r.onupgradeneeded=()=>r.result.createObjectStore('ph',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);}catch(e){no(e);}}));}
+function mgPhPut(p){mgDb().then(db=>{const tx=db.transaction('ph','readwrite');tx.objectStore('ph').put(JSON.parse(JSON.stringify(p)));}).catch(()=>{});}
+let MG_PT={};function mgPhPutSoon(p){clearTimeout(MG_PT[p.id]);MG_PT[p.id]=setTimeout(()=>mgPhPut(p),600);}
+function mgPhDel(id){mgDb().then(db=>{db.transaction('ph','readwrite').objectStore('ph').delete(id);}).catch(()=>{});}
+function mgPhLoad(){
+  if(MG_PHL||MG.ph.length)return Promise.resolve(false);MG_PHL=true;
+  return mgDb().then(db=>new Promise(ok=>{const r=db.transaction('ph').objectStore('ph').getAll();r.onsuccess=()=>{const a=(r.result||[]).sort((x,y)=>(x.ord||0)-(y.ord||0));if(a.length&&!MG.ph.length){MG.ph=a.slice(0,MG_MAX);if(MG.cover&&!MG.ph.some(q=>q.id===MG.cover))MG.cover=null;}ok(a.length>0);};r.onerror=()=>ok(false);})).catch(()=>false);
+}
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
 const PXMM=96/25.4;
 const MG_COL=['#13233a'];
 const MG_CAT={food:['Food','#b08d57'],snacks:['Snacks and drinks','#c9ad7d'],fuel:['Fuel','#5d7085'],toll:['Toll','#8a7f68'],stay:['Stay','#13233a'],medical:['Medical','#8c4a42'],shopping:['Shopping','#a3876a'],gifts:['Gifts','#c4a574'],tickets:['Tickets','#3e5a78'],parking:['Parking','#9aa3ab'],transport:['Local transport','#7d8b6a'],tips:['Tips','#5d7085'],other:['Other','#b8a98a']};
@@ -2762,6 +2775,7 @@ window.addEventListener('resize',mgZoom);
 function mgOpen(){
   if(mode!=='live'){alert('Switch to Live trip first (More tab), so the magazine uses your real entries.');return;}
   mgLoad();MG.on=true;mgLoadFont();MG.step=MG.ph.length?'review':'pick';const el=document.getElementById('mag');el.classList.add('on');document.body.style.overflow='hidden';el.scrollTop=0;mgRender();
+  mgPhLoad().then(f=>{if(f&&MG.ph.length){MG.step='review';MG.msg='Your '+MG.ph.length+' saved photos are back.';mgRender();}});
 }
 function mgClose(){MG.on=false;const el=document.getElementById('mag');el.classList.remove('on');document.body.style.overflow='';}
 async function mgAdd(files){
@@ -2774,7 +2788,7 @@ async function mgAdd(files){
       if(!t&&f.lastModified){t=isoOf(Math.floor(f.lastModified/60000)+330);ts='file';}
       const e=await mgEncode(f,1800,.82,360);
       const p={id:'ph'+Date.now().toString(36)+i,big:e.big,th:e.th,tiny:e.tiny,t,ts,lat:ex.lat==null?null:ex.lat,lng:ex.lng==null?null:ex.lng,cap:'',name:f.name};p.cap=MG.capS[mgKey(p)]||'';p.hero=!!MG.heroS[mgKey(p)];
-      if(p.lat!=null)gps++;mgPlace(p);MG.ph.push(p);
+      if(p.lat!=null)gps++;mgPlace(p);p.ord=Date.now()*100+i;MG.ph.push(p);mgPhPut(p);
     }catch(x){bad++;}}
   MG.busy='';MG.step='review';
   MG.msg=(MG.msg?MG.msg+' ':'')+(gps<list.length-bad?(list.length-bad-gps)+' photo'+((list.length-bad-gps)>1?'s have':' has')+' no saved location, so I placed '+((list.length-bad-gps)>1?'them':'it')+' by time. To keep locations, pick photos through Files or Browse instead of the Photos picker. ':'')+(bad?bad+' could not be read (HEIC files are not supported, try JPEG). ':'');
@@ -2786,9 +2800,9 @@ document.addEventListener('change',e=>{const t=e.target;if(!t)return;
   if(t.dataset&&t.dataset.mgSel){const p=MG.ph[+t.dataset.i];if(!p)return;
     if(t.dataset.mgSel==='day'){p.day=+t.value;const st=DAYS[p.day].stops,n=p.t?minOfIso(p.t):null;let pick=st[0];if(n!=null&&mgDayOf(p.t)===p.day)st.forEach(s=>{if(s.min<=n)pick=s;});p.sid=pick.id;p.lat=null;p.lng=null;p.how='manual';p.dist=0;}
     else{p.sid=t.value||null;p.how='manual';p.dist=0;if(p.sid){const s=mgStop(p.sid);if(s){p.lat=s.ll[0];p.lng=s.ll[1];}}else{p.lat=null;p.lng=null;}}
-    mgRender();}});
+    mgPhPut(p);mgRender();}});
 document.addEventListener('input',e=>{const t=e.target;if(!t)return;
-  if(t.dataset&&t.dataset.mgCap!=null){const p=MG.ph[+t.dataset.mgCap];if(p){p.cap=t.value.slice(0,80);MG.capS[mgKey(p)]=p.cap;mgSave();}}
+  if(t.dataset&&t.dataset.mgCap!=null){const p=MG.ph[+t.dataset.mgCap];if(p){p.cap=t.value.slice(0,80);MG.capS[mgKey(p)]=p.cap;mgPhPutSoon(p);mgSave();}}
   else if(t.dataset&&t.dataset.mgSec!=null){MG.secs[t.dataset.mgSec]=t.value.slice(0,60);mgSave();}
   else if(t.dataset&&t.dataset.mgH!=null){MG.heads[+t.dataset.mgH]=t.value;mgSave();}
   else if(t.dataset&&t.dataset.mgS!=null){MG.stories[+t.dataset.mgS]=t.value;mgSave();}
@@ -2796,10 +2810,10 @@ document.addEventListener('input',e=>{const t=e.target;if(!t)return;
   else if(t.id==='mgO0'){MG.odo0=t.value;mgSave();}else if(t.id==='mgO1'){MG.odo1=t.value;mgSave();}else if(t.id==='mgKT'){MG.kmT=t.value;mgSave();}});
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-mg]');if(!t)return;const a=t.dataset.mg,k=+t.dataset.i;
   if(a==='open')mgOpen();else if(a==='close')mgClose();
-  else if(a==='rm'){MG.ph.splice(k,1);if(MG.cover&&!MG.ph.some(p=>p.id===MG.cover))MG.cover=null;mgRender();}
-  else if(a==='hero'){const p=MG.ph[k],on=!p.hero;MG.ph.forEach(q=>{if(q.day===p.day){q.hero=false;delete MG.heroS[mgKey(q)];}});if(on){p.hero=true;MG.heroS[mgKey(p)]=1;}mgSave();mgRender();}
+  else if(a==='rm'){mgPhDel(MG.ph[k].id);MG.ph.splice(k,1);mgSave();if(MG.cover&&!MG.ph.some(p=>p.id===MG.cover))MG.cover=null;mgRender();}
+  else if(a==='hero'){const p=MG.ph[k],on=!p.hero;MG.ph.forEach(q=>{if(q.day===p.day){q.hero=false;delete MG.heroS[mgKey(q)];}});if(on){p.hero=true;MG.heroS[mgKey(p)]=1;}MG.ph.forEach(q=>{if(q.day===p.day)mgPhPut(q);});mgSave();mgRender();}
   else if(a==='rs'){delete MG.stories[k];mgSave();mgRender();}
-  else if(a==='cover'){MG.cover=MG.ph[k].id;mgRender();}
+  else if(a==='cover'){MG.cover=MG.ph[k].id;mgSave();mgRender();}
   else if(a==='make'){MG.err='';MG.busy='Building your magazine...';mgRender();setTimeout(()=>{mgBuild().then(pg=>{MG.pages=pg;MG.step='preview';MG.busy='';mgRender();document.getElementById('mag').scrollTop=0;}).catch(x=>{MG.busy='';MG.err='Could not build the magazine: '+(x&&x.message||x);mgRender();});},60);}
   else if(a==='back'){MG.step='review';mgRender();}
   else if(a==='print'){window.print();}
