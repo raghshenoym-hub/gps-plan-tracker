@@ -797,6 +797,16 @@ footer{padding:0 4px 8px}
 .mgday .dband.ph .dk{color:#e6d3a8}
 .mgday .dband.ph small{color:#e9e2d2}
 </style>
+<style id="magcss7">
+.mgsavebar{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 92%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.mgsavebar .btn{width:100%;min-height:48px;font-size:16px}
+#mag.on .mgui{padding-bottom:96px}
+.mgver{font-weight:400;opacity:.6;font-size:12px}
+</style>
+<style id="magcss8">
+.mgdayc .pzone{justify-content:space-evenly}
+.zm{margin:0 auto}
+</style>
 <div id="mag" aria-label="Trip magazine"></div>
 <script>
 /* ===== Plan data ===== */
@@ -2375,6 +2385,7 @@ function mgLoad(){
   if(typeof o.nph==='number')MG.nph=o.nph;
   if(!MG_FONTS.hasOwnProperty(MG.font))MG.font='Playfair Display';
   ['heads','stories'].forEach(k=>{if(Array.isArray(o[k]))MG[k]=o[k].slice();});
+  MG.stories=MG.stories.map(s=>typeof s==='string'?mgNoPrice(s):s);
   ['secs','capS','heroS'].forEach(k=>{if(o[k]&&typeof o[k]==='object')MG[k]=Object.assign({},o[k]);});
   MG.u=o.u||0;
 }
@@ -2392,7 +2403,8 @@ function mgSvText(){
   return k===n?'✓ Your text and all '+n+' photos are saved on this phone'+(MG.sv.at?' (last saved '+MG.sv.at+')':'')+'. Closing the app will not lose them.':'⚠ Only '+k+' of '+n+' photos are saved on this phone. Save the PDF before you close this page.';
 }
 async function mgSaveNow(){
-  const b=document.getElementById('mgSaveB');if(b){b.disabled=true;b.textContent='Saving...';}
+  const all=()=>[...document.querySelectorAll('.mgsave')];
+  all().forEach(b=>{b.disabled=true;b.textContent='Saving...';});
   let ok=true;MG.u=Date.now();clearTimeout(MG_ST);const o=mgSnap();
   try{localStorage.setItem(MG_LS,JSON.stringify(o));ok=localStorage.getItem(MG_LS)!==null;}catch(e){ok=false;}
   try{putKV('~cfg~mag',o);}catch(e){}
@@ -2401,7 +2413,8 @@ async function mgSaveNow(){
   MG.sv.at=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:false});
   mgSvUpdate();
   const bad=!ok||!!MG.sv.err||MG.ph.some(q=>!MG.sv.ok.has(q.id));
-  const b2=document.getElementById('mgSaveB');if(b2){b2.disabled=false;b2.textContent=bad?'Not saved':'Saved ✓ '+MG.sv.at;setTimeout(()=>{const x=document.getElementById('mgSaveB');if(x)x.textContent='Save';},3500);}
+  all().forEach(b=>{b.disabled=false;b.textContent=bad?'Not saved':'Saved ✓ '+MG.sv.at;});
+  setTimeout(()=>{document.querySelectorAll('.mgsave').forEach((b,i)=>{b.textContent=b.closest('.mgsavebar')?'Save my text and photos':'Save';});},3500);
 }
 function mgSvUpdate(){const e=document.getElementById('mgSv');if(e){const t=mgSvText();e.textContent=t;e.className='msg svline'+(t.charAt(0)==='⚠'?' bad':'');}}
 window.addEventListener('beforeunload',e=>{if(MG.ph.length&&(MG.sv.err||MG.sv.pend>0||MG.ph.some(p=>!MG.sv.ok.has(p.id)))){e.preventDefault();e.returnValue='';}});
@@ -2618,11 +2631,11 @@ function mgStory(D,dd,head){
   if(note)s.push(['A line from the journal: “'+note.replace(/[.!]+$/,'')+'.”','Worth remembering: “'+note.replace(/[.!]+$/,'')+'.”','The journal says it best: “'+note.replace(/[.!]+$/,'')+'.”'][v]);
   if(ci&&ci.done)s.push(`By ${ci.time} we had checked in at ${ci.hotel}${ci.place?', '+ci.place:''}${ci.n>1?', our home for the next '+ci.n+' nights':''}.`);
   const last=rows[rows.length-1];
-  if(dd.spent&&dd.spent>dd.stay)s.push(`The day’s spending came to ${mgR(dd.spent-dd.stay)}${top&&MG_CAT[top]?', mostly on '+MG_CAT[top][0].toLowerCase():''}, and we called it a day around ${hm(last.am)}.`);
-  else s.push(`We called it a day around ${hm(last.am)}.`);
+  s.push(`We called it a day around ${hm(last.am)}.`);
   return s.join(' ');
 }
-const mgStoryFor=(D,dd,head)=>{const c=MG.stories[dd.i];return (c!==undefined&&String(c).trim()!=='')?String(c).trim():mgStory(D,dd,head);};
+function mgNoPrice(s){return String(s).replace(/\s*The day[’']s spending came to[^.]*\./g,'').trim();}
+const mgStoryFor=(D,dd,head)=>{const c=MG.stories[dd.i];return (c!==undefined&&String(c).trim()!=='')?mgNoPrice(c):mgStory(D,dd,head);};
 function mgIntro(D){
   const hotels=mgUniq(D.days.map(d=>{const c=mgCheckin(D,d);return c?c.hotel:null;})),cities=['Bengaluru','Munnar','Vagamon','Kollam','Alleppey','Kozhikode'];
   const done=D.days.reduce((a,d)=>a+d.done.length,0),km=Math.round(D.totalKm),meals=D.exp.filter(e=>e.cat==='food'||e.cat==='snacks').length;
@@ -2651,8 +2664,9 @@ function mgDay1(D,dd,head,hero){
   const qs=[];dd.rows.forEach(r=>{if(r.c&&r.c.n)qs.push(r.c.n);});dd.lg.forEach(l=>{if(l.note)qs.push(l.note);});qs.sort((a,b)=>b.length-a.length);const q=qs.find(x=>x.length<=150);
   const quote=q?'<blockquote>“'+esc(q)+'”</blockquote>':'';
   const mo=dd.ex.slice().sort((a,b)=>b.amt-a.amt).slice(0,5);
-  const money=mo.length?'<h3 class="h2">Where the money went</h3><ul class="dmoney">'+mo.map(e=>'<li><span>'+esc(e.what)+'</span><b>'+esc(mgR(e.amt))+'</b></li>').join('')+'</ul>':'';
-  const stats='<div class="dstats"><div><b>'+dd.done.length+'/'+dd.rows.length+'</b><span>stops</span></div><div><b>'+(dd.km?'≈'+Math.round(dd.km):'–')+'</b><span>km</span></div><div><b>'+(dd.spent?esc('₹'+mgK(dd.spent)):'–')+'</b><span>spent</span></div></div>';
+  const money='';
+  const stayAmt=dd.ex.filter(e=>e.cat==='stay').reduce((a,e)=>a+e.amt,0);
+  const stats='<div class="dstats"><div><b>'+dd.done.length+'/'+dd.rows.length+'</b><span>stops</span></div><div><b>'+(dd.km?'≈'+Math.round(dd.km):'–')+'</b><span>km</span></div><div><b>'+(stayAmt?esc(mgR(stayAmt)):'–')+'</b><span>stay</span></div></div>';
   const cih=ci?'<div class="ci"><div class="cik"><i>★</i> '+(ci.done?'CHECKED IN':'CHECK-IN')+'</div><b class="cih">'+esc(ci.hotel)+'</b><span class="cip">'+esc(ci.place)+'</span><div class="cid"><span>'+esc(ci.when)+'</span><span>'+esc(ci.time)+'</span></div><small>'+ci.n+' night'+(ci.n>1?'s':'')+(ci.out?' · check-out '+esc(ci.out):'')+'</small></div>':'';
   const route=(head!==dd.d.title?dd.d.title:'')+(dd.d.pdf&&dd.d.pdf!=='local, rest day'?(head!==dd.d.title?' · ':'')+dd.d.pdf.replace(/^about /i,'≈ '):'');
   const wideHero=hero&&mgAr(hero)>=1.25;
@@ -2695,30 +2709,32 @@ const mgFig=(p,w,h)=>'<figure style="width:'+w.toFixed(2)+'mm"><img src="'+p.big
 const mgAr=p=>p.big.w/p.big.h;
 function mgLaySingle(p,flip,W){
   const ar=mgAr(p);
-  if(ar>=1.15){let w=Math.min(W,92*ar),h=w/ar;return {h:h+MG_CAPH+MG_ROWG,html:'<div class="prow one">'+mgFig(p,w,h)+'</div>'};}
-  const h=96,w=h*ar,tw=W-w-9;
+  if(ar>=1.15){let w=Math.min(W,140*ar),h=w/ar;return {h:h+MG_CAPH+MG_ROWG,html:'<div class="prow one">'+mgFig(p,w,h)+'</div>'};}
+  const h=128,w=h*ar,tw=W-w-9;
   if(!p.cap)return {h:h+MG_CAPH+MG_ROWG,html:'<div class="prow one">'+mgFig(p,w,h)+'</div>'};
   const q='<div class="pq" style="width:'+tw.toFixed(1)+'mm"><i></i><p>'+esc(mgCap(p))+'</p></div>';
   return {h:h+MG_CAPH+MG_ROWG,html:'<div class="prow pqr">'+(flip?q+mgFig(p,w,h):mgFig(p,w,h)+q)+'</div>'};
 }
 function mgLayRow(ps,W){
-  const G=3,s=ps.reduce((a,p)=>a+mgAr(p),0);let h=(W-(ps.length-1)*G)/s;h=Math.min(h,ps.length===2?86:76);
+  const G=3,s=ps.reduce((a,p)=>a+mgAr(p),0);let h=(W-(ps.length-1)*G)/s;h=Math.min(h,132);
   return {h:h+MG_CAPH+MG_ROWG,html:'<div class="prow">'+ps.map(p=>mgFig(p,h*mgAr(p),h)).join('')+'</div>'};
 }
 function mgLayMosaic(ps,flip,W){
   const G=3,o=ps.slice().sort((a,b)=>b.big.w*b.big.h-a.big.w*a.big.h),A=o[0],B=o[1],C=o[2],arA=mgAr(A),s=1/mgAr(B)+1/mgAr(C);
-  let x=(W-G+(MG_CAPH+G)/s)/(arA+1/s);x=Math.min(x,92);
+  let x=(W-G+(MG_CAPH+G)/s)/(arA+1/s);x=Math.min(x,128);
   const wR=(x-MG_CAPH-G)/s,hB=wR/mgAr(B),hC=wR/mgAr(C);
   const big='<div class="mcol">'+mgFig(A,x*arA,x)+'</div>',st='<div class="mcol">'+mgFig(B,wR,hB)+mgFig(C,wR,hC)+'</div>';
   return {h:x+MG_CAPH+MG_ROWG,html:'<div class="prow mos">'+(flip?st+big:big+st)+'</div>'};
 }
 function mgLayout(list,W){
-  const out=[];let r=list.slice(),tg=true,fl=false;
-  if(r.length===1)return [mgLaySingle(r[0],fl,W)];
-  while(r.length){let k=tg?3:2;k=Math.min(k,r.length);if(r.length-k===1)k=(k===3)?2:3;k=Math.min(k,r.length);
-    const ch=r.splice(0,k);
-    if(k===3){out.push(mgLayMosaic(ch,fl,W));fl=!fl;}else if(k===2)out.push(mgLayRow(ch,W));else out.push(mgLaySingle(ch[0],fl,W));
-    tg=!tg;}
+  const out=[];let r=list.slice(),fl=false;
+  while(r.length){
+    const a=r[0],wide=mgAr(a)>=1.25;
+    if(!wide&&r.length>=3){out.push(mgLayMosaic(r.splice(0,3),fl,W));fl=!fl;}
+    else if(wide){out.push(mgLaySingle(r.shift(),fl,W));}
+    else if(r.length>=2){out.push(mgLayRow(r.splice(0,2),W));}
+    else{out.push(mgLaySingle(r.shift(),fl,W));fl=!fl;}
+  }
   return out;
 }
 function mgSections(dd,list){
@@ -2803,11 +2819,14 @@ async function mgBuild(){
     const head=mgHead(dd),hero=mgHeroOf(dd),p1=mgDay1(D,dd,head,hero);
     host.innerHTML=p1.replace('{{Z}}','').replace('{{n}}','00');const H1=zone();
     const items=mgSections(dd,dd.ph.filter(p=>p!==hero)),bins=[[]];let used=0,pi=0;
-    items.forEach(u=>{const cap=pi===0?H1:Hc;if(used+u.h>cap&&(used>0||pi===0)){pi++;bins.push([]);used=0;}bins[pi].push(u);used+=u.h;});
-    let fill=bins[0].map(u=>u.html).join('');
+    const zm=u=>u.z?'<div class="zm" style="zoom:'+u.z.toFixed(3)+'">'+u.html+'</div>':u.html;
+    items.forEach(u=>{const cap=pi===0?H1:Hc;let free=cap-used;
+      if(u.h>free){if(free>=Math.max(62,0.6*u.h)){u.z=free/u.h;u.h=free;}else if(used>0||pi===0){pi++;bins.push([]);used=0;}}
+      bins[pi].push(u);used+=u.h;});
+    let fill=bins[0].map(zm).join('');
     if(!dd.ph.length){const sl=(dd.d.stay||'').split('.')[0];fill='<div class="dvoid"><span>WHERE WE SLEPT</span><b>'+esc(sl||'On the road')+'</b></div>';}
     pages.push(p1.replace('{{Z}}',()=>fill));
-    for(let k=1;k<bins.length;k++){const f2=bins[k].map(u=>u.html).join('');if(f2)pages.push(mgDayC(dd,head).replace('{{Z}}',()=>f2));}
+    for(let k=1;k<bins.length;k++){const f2=bins[k].map(zm).join('');if(f2)pages.push(mgDayC(dd,head).replace('{{Z}}',()=>f2));}
   });
   const f=mgFood(D);if(f)pages.push(f);
   pages.push(mgCost(D));
@@ -2819,7 +2838,7 @@ async function mgBuild(){
 function mgKm(i){const road=(typeof ROAD!=='undefined'&&typeof roadKey==='function')?ROAD[roadKey(i)]:null;let km=road&&road.km?road.km:0;if(!km){const m=/(\d+)\s*km/.exec(DAYS[i].pdf||'');km=m?+m[1]:0;}return km;}
 function mgRender(){
   const el=document.getElementById('mag');if(!el)return;
-  let h='<div class="mgui"><div class="mgtop"><button type="button" class="btn" data-mg="close">Close</button><b>Trip magazine</b><button type="button" class="btn primary" id="mgSaveB" data-mg="save">Save</button></div>';
+  let h='<div class="mgui"><div class="mgtop"><button type="button" class="btn" data-mg="close">Close</button><b>Trip magazine <small class="mgver">v25</small></b><button type="button" class="btn primary mgsave" data-mg="save">Save</button></div>';
   if(MG.step==='pick'||MG.step==='review'){
     h+='<section class="card mgc"><h2>Your trip magazine</h2><p class="msg">Pick up to '+MG_MAX+' photos from your gallery. I place each one on your route using where and when it was taken, shrink it for a sharp print, and lay out a magazine with a page for every day, a food diary and the trip cost at the end.</p>'
       +'<label class="btn primary mgpick" for="magFiles">'+(MG.ph.length?'Add more photos ('+MG.ph.length+' of '+MG_MAX+')':'Choose photos from gallery')+'</label><input id="magFiles" type="file" accept="image/*" multiple hidden>'
@@ -2844,7 +2863,7 @@ function mgRender(){
     h+='<div class="mgbar"><button type="button" class="btn" data-mg="back">Back to photos</button><button type="button" class="btn primary" data-mg="print">Save as PDF</button></div><p class="msg mghint">In the print window, choose <b>Save as PDF</b>, paper <b>A4</b>, margins <b>None</b>. Then share the file to the group.</p></div><div class="mgpages" id="mgpages">'+MG.pages+'</div>';
     el.innerHTML=h;mgZoom();return;
   }
-  el.innerHTML=h+'<div class="mgpages" id="mgpages" style="display:none"></div>';
+  el.innerHTML=h+'<div class="mgsavebar"><button type="button" class="btn primary mgsave" data-mg="save">Save my text and photos</button><span id="mgSv2"></span></div><div class="mgpages" id="mgpages" style="display:none"></div>';
 }
 function mgZoom(){const e=document.getElementById('mgpages');if(e)e.style.zoom=Math.min(1,(window.innerWidth-20)/793.7).toFixed(3);}
 window.addEventListener('resize',mgZoom);
