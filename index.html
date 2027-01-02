@@ -145,6 +145,7 @@ button,input,textarea{font:inherit;color:inherit}
   <section class="card journal" id="journal" aria-label="Trip journal and costs"></section>
 </div>
 <div class="view" id="v-more">
+<section class="card magcard"><h3>Trip magazine</h3><p class="msg">Turn the trip into a printable magazine: a cover, a page for every day with your photos placed on the route, a food diary, and the final bill with charts. You choose the photos, then save it as a PDF.</p><button type="button" class="btn primary" data-mg="open">Create trip magazine</button></section>
 <section class="card modecard"><h3>Mode</h3><div class="seg" role="group" aria-label="Data mode"><button type="button" data-act="mode" data-mode="live" id="modeLive" aria-pressed="true">Live trip</button><button type="button" data-act="mode" data-mode="preview" id="modePrev" aria-pressed="false">Sample preview</button></div><p class="msg">Sample preview shows made-up check-ins. Use Live trip for the real thing.</p><p class="msg">Bengaluru, Munnar, Vagamon, Kollam, Alleppey, Calicut and back. 4 adults, 2 kids, Maruti XL6.</p></section>
   <details class="fold"><summary>Charts: plan versus actual</summary>
   <section class="charts" aria-label="Plan versus actual charts">
@@ -481,9 +482,18 @@ li.row.open .act input.note{display:block}
 .act .doneline .chip{display:none}
 .act input[type=time]{font-size:17px;min-height:36px;width:98px;padding:4px 6px}
 .delta{font-size:17px}
+.actualDate{font-size:13px;width:118px;min-height:32px;padding:3px 6px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-family:var(--f-body);display:block;margin-left:auto;margin-bottom:4px}
+.act .doneline{flex-direction:column;align-items:flex-end}
+li.row .act .ratlink{display:block;margin:4px 0 0 auto;font-size:13px;min-height:30px}
+.ratbox{margin-top:8px;padding:10px;border-radius:14px;background:color-mix(in srgb,var(--accent) 7%,var(--card));text-align:left;min-width:190px}
+.ratbox label{display:block;font-size:12px;color:var(--mut);margin:4px 0 2px}
+.act .ratbox input{width:100%!important;min-height:40px;font-size:16px;padding:4px 8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.ratbox .btns{margin-top:8px;justify-content:flex-start}
+li.row:has(.ratbox){grid-template-columns:1fr}
+li.row:has(.ratbox) .act{max-width:none;text-align:left}
 .act .late-note{display:none;font-size:12.5px;margin-top:2px}
 li.row.open .act .late-note{display:block}
-.act{max-width:112px}
+.act{max-width:130px}
 li.row .exp .nm{overflow-wrap:anywhere}
 li.row.sel{background:color-mix(in srgb,var(--sign) 16%,var(--card))}
 @keyframes flashrow{0%{background:color-mix(in srgb,var(--accent) 35%,var(--card))}100%{background:transparent}}
@@ -506,6 +516,155 @@ footer{padding:0 4px 8px}
 .bnav button[aria-current="page"] svg{transform:translateY(-1px) scale(1.1)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
+<style id="magcss">
+/* ---- Magazine: screen UI ---- */
+#mag{position:fixed;inset:0;z-index:200;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch;display:none}
+#mag.on{display:block;animation:viewIn .35s var(--ease) both}
+.mgui{max-width:760px;margin:0 auto;padding:0 16px 24px}
+.mgtop{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:12px 0;background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.mgc{padding:16px;margin-top:12px}
+.mgc h2{font-size:26px}.mgc h3{font-size:20px;margin-bottom:6px}
+.mgc label.mgpick{display:flex;justify-content:center;align-items:center;min-height:52px;margin:10px 0 0;cursor:pointer;font-size:17px;color:var(--on-accent)}
+.mgc label{display:block;font-size:13px;color:var(--mut);margin:10px 0 3px}
+.mgc input[type=text]{width:100%;min-height:44px;font-size:16px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);box-sizing:border-box}
+.mglist{display:grid;gap:12px;margin-top:10px}
+.mgph{display:grid;grid-template-columns:104px 1fr;gap:10px;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.mgph .th{position:relative}.mgph .th img{width:104px;height:104px;object-fit:cover;border-radius:10px;display:block}
+.mgph .star{position:absolute;right:4px;top:4px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:18px;line-height:1;cursor:pointer}
+.mgph .star.on{background:#e3a72f;color:#10233a}
+.mgph .tg{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.mgph .tg .link{margin-left:auto}
+.mgph .two{display:grid;gap:6px;margin:6px 0}
+.mgph select{width:100%;min-height:40px;font-size:14px;padding:4px 8px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.mgph input[type=text]{min-height:38px;font-size:14px}
+.mgbar{position:sticky;top:52px;z-index:4;display:flex;gap:10px;padding:8px 0}
+.mgbar .btn{flex:1;justify-content:center;min-height:46px}
+.mghint{margin:4px 0 12px}
+.mgpages{padding:6px 10px 40px;background:#8893a0;transform-origin:top center}
+/* ---- Magazine: pages ---- */
+.pg{width:210mm;height:296.6mm;position:relative;overflow:hidden;background:#fbf6ec;color:#10233a;font:9.6pt/1.35 'Barlow',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;display:flex;flex-direction:column;box-sizing:border-box;margin:0 auto 10px;box-shadow:0 6px 24px rgba(0,0,0,.3);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pg *{box-sizing:border-box}
+.pg h1,.pg h2,.pg h3,.pg h4{font-family:'Playfair Display',Georgia,'Noto Serif','Times New Roman',serif;margin:0;font-weight:800;letter-spacing:0;text-wrap:balance}
+.pg .eyebrow{font:700 8pt 'Barlow',system-ui,sans-serif;letter-spacing:.3em;color:#0f6b6b}
+.pg img{display:block}
+.mgfoot{margin-top:auto;flex:none;height:12mm;display:flex;justify-content:space-between;align-items:center;padding:0 12mm;font:600 7.5pt 'Barlow',system-ui,sans-serif;letter-spacing:.22em;color:#8a7f68}
+.mgfoot b{letter-spacing:0;font:800 9pt Georgia,serif;color:#10233a}
+.pg .nophoto{background:linear-gradient(150deg,#0f6b6b 0%,#1b4a78 58%,#e3a72f 135%)}
+.pg .bgimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+/* cover */
+.mgcover{color:#fff;background:#10233a}
+.mgcover .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,20,34,.6) 0%,rgba(8,20,34,0) 26%,rgba(8,20,34,0) 40%,rgba(8,20,34,.86) 100%)}
+.mgcover .ctop{position:absolute;top:14mm;left:14mm;right:14mm;display:flex;justify-content:space-between;font:700 8.5pt 'Barlow',system-ui,sans-serif;letter-spacing:.32em}
+.mgcover .cmid{position:absolute;left:14mm;right:14mm;bottom:50mm}
+.mgcover .kick{font:600 10pt 'Barlow',system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase;opacity:.92;margin-bottom:5mm}
+.mgcover h1{font-size:56pt;line-height:.95;color:#fff;text-transform:uppercase;text-shadow:0 2px 22px rgba(0,0,0,.4)}
+.mgcover .cmid p{font:italic 16pt/1.25 Georgia,serif;margin:6mm 0 0;max-width:150mm;text-shadow:0 1px 10px rgba(0,0,0,.45)}
+.mgcover .cbot{position:absolute;left:14mm;right:14mm;bottom:13mm;border-top:.3mm solid rgba(255,255,255,.55);padding-top:5mm;font-weight:600;font-size:10pt;letter-spacing:.06em}
+.mgcover .cbot i{margin:0 2.2mm;color:#ffd166;font-style:normal}
+.mgcover .cbot small{display:block;margin-top:2mm;font-weight:400;opacity:.85;letter-spacing:0;font-size:8.5pt}
+/* glance */
+.mgglance{padding:16mm 14mm 0}
+.mgglance h2{font-size:36pt;line-height:1.02;margin:3mm 0 4mm}
+.mgglance .ghead p{font-size:10.5pt;max-width:125mm;margin:0;color:#34495e}
+.mgglance .gwrap{flex:none}
+.gwrap{display:grid;grid-template-columns:1fr 96mm;gap:8mm;margin-top:8mm;flex:1;min-height:0}
+.gtiles{display:grid;grid-template-columns:1fr 1fr;gap:4mm;align-content:start}
+.tile{background:#fff;border-radius:4mm;padding:5mm 4mm;box-shadow:0 .4mm 0 #e6dcc6}
+.tile b{white-space:nowrap;display:block;font:800 25pt/1 Georgia,serif;color:#0f6b6b}.tile b small{font-size:11pt}
+.tile span{display:block;font-size:8.3pt;color:#4a5d75;margin-top:1.6mm;line-height:1.2}
+.gmap .mgmap{width:96mm;height:auto;display:block;border-radius:4mm}
+.ghi{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;margin:7mm 0 0}.hc{background:#10233a;color:#fff;border-radius:4mm;padding:4.5mm}.hc span{display:block;font:700 6.8pt 'Barlow',sans-serif;letter-spacing:.2em;color:#ffd166}.hc b{display:block;font:800 13pt/1.2 Georgia,serif;margin:1.8mm 0 1mm}.hc small{font-size:8pt;opacity:.8}
+.gleg{display:flex;gap:5mm;font-size:7.8pt;color:#4a5d75;margin-top:2mm}
+.gleg i{display:inline-block;width:3mm;height:3mm;border-radius:50%;vertical-align:-.5mm;margin-right:1mm}
+.gleg .d{background:#e2674a;border:.4mm solid #fff;box-shadow:0 0 0 .3mm #ccc}.gleg .ph{background:#10233a;border:.5mm solid #ffd166}
+.gdays{grid-column:1;display:grid;gap:1.6mm;font-size:8.6pt;align-content:start}
+.gdays div{display:flex;gap:2.4mm;align-items:center}
+.gdays i{width:5mm;height:5mm;border-radius:50%;color:#fff;font:800 7.5pt/5mm 'Barlow',sans-serif;text-align:center;font-style:normal;flex:none}
+.gdays b{flex:none;width:14mm}.gdays span{color:#4a5d75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gleft{display:flex;flex-direction:column;gap:6mm}
+/* day */
+.mgday .dhero{position:relative;height:92mm;flex:none;overflow:hidden;background:var(--c)}
+.mgday .dhero .nophoto{background:linear-gradient(135deg,var(--c),#10233a 120%)}
+.mgday .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,20,34,.25) 0%,rgba(8,20,34,0) 35%,rgba(8,20,34,.78) 100%)}
+.mgday .dnum{position:absolute;right:10mm;top:5mm;font:800 62pt/1 Georgia,serif;color:rgba(255,255,255,.92);text-shadow:0 2px 16px rgba(0,0,0,.3)}
+.mgday .dhead{position:absolute;left:12mm;right:12mm;bottom:8mm;color:#fff}
+.mgday .dhead span{font:700 8pt 'Barlow',sans-serif;letter-spacing:.28em;background:var(--c);padding:1.2mm 3.2mm;border-radius:10mm;display:inline-block;color:#fff}
+.mgday .dhead h2{color:#fff;font-size:27pt;line-height:1.05;margin:3mm 0 1mm;text-shadow:0 1px 12px rgba(0,0,0,.4)}
+.mgday .dhead small{display:block;font-size:9pt;opacity:.92}
+.dbody{flex:1;min-height:0;display:grid;grid-template-columns:1fr 62mm;gap:8mm;padding:7mm 12mm 0;overflow:hidden}
+.dcol1,.dcol2{min-height:0;overflow:hidden}
+.dbody h3{font-size:13pt;margin-bottom:2.5mm}
+.mgtl{list-style:none;margin:0;padding:0}
+.mgtl li{display:grid;grid-template-columns:11mm 5mm 1fr;gap:0 1mm;padding:1.5mm 0;font-size:10pt;line-height:1.25;position:relative}
+.mgtl li::before{content:'';position:absolute;left:14.3mm;top:0;bottom:0;width:.4mm;background:#e0d4bb}
+.mgtl .tm{font:700 9.4pt 'Barlow',sans-serif;color:#4a5d75;text-align:right;padding-right:1mm}
+.mgtl .dt{position:relative;width:3mm;height:3mm;border-radius:50%;background:var(--c);margin:.9mm auto 0;box-shadow:0 0 0 .8mm #fbf6ec}
+.mgtl li.open .dt{background:#fbf6ec;border:.5mm solid #b9ad92}.mgtl li.open .tx{color:#7d8b99}
+.mgtl li.skip .dt{background:#c9c2b0}.mgtl li.skip .tx b{text-decoration:line-through;color:#98a4b0}
+.mgtl .tx i{font-style:normal;font-size:7pt;color:#8a97a5;text-transform:uppercase;letter-spacing:.1em}
+.mgtl .tx em{display:block;font-size:8pt;color:#5b6d80}
+.mgnote{margin-top:2.5mm;padding:2.2mm 3mm;background:#fff;border-left:1mm solid var(--c);border-radius:1.5mm;font-size:8.5pt}
+.mgnote small{display:block;color:#7a8794;font-size:7.2pt}
+.dstats{display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border-radius:3mm;padding:3mm 0;text-align:center}
+.dstats b{display:block;font:800 13pt Georgia,serif;color:var(--c)}.dstats span{font-size:6.8pt;color:#6b7a8c;text-transform:uppercase;letter-spacing:.1em}
+.dtop{font-size:8.3pt;margin:2.2mm 0 0;color:#34495e}
+.pol{background:#fff;padding:2.2mm 2.2mm 3.5mm;box-shadow:0 2mm 5mm rgba(16,35,58,.22);margin:5mm auto 0;width:58mm}
+.pol img{width:100%;height:56mm;object-fit:cover}
+.pol figcaption{font:italic 8pt/1.2 Georgia,serif;text-align:center;margin-top:1.8mm;color:#34495e}
+.hasstrip .pol img{height:29mm}.hasstrip .pol{margin-top:3mm}
+.dcol2 blockquote{margin:4.5mm 0 0;padding-left:3mm;border-left:.8mm solid var(--c);font:italic 10pt/1.3 Georgia,serif;color:#10233a}
+.dmoney{list-style:none;margin:0;padding:0;font-size:9.2pt}.dmoney li{display:flex;justify-content:space-between;gap:4mm;padding:1.2mm 0;border-bottom:.3mm dotted #cdbf9f}.dmoney span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dbody .h2{margin-top:5mm}
+.mgday .dhero .nophoto{background:radial-gradient(circle at 82% 18%,rgba(255,255,255,.2) 0 26mm,transparent 26.5mm),radial-gradient(circle at 12% 88%,rgba(255,255,255,.12) 0 38mm,transparent 38.5mm),linear-gradient(135deg,var(--c),#10233a 125%)}
+.dnight{background:var(--c);color:#fff;border-radius:4mm;padding:6mm 5mm;margin-top:5mm}.dnight span{display:block;font:700 6.8pt 'Barlow',sans-serif;letter-spacing:.22em;opacity:.85}.dnight b{display:block;font:800 15pt/1.2 Georgia,serif;margin-top:2mm}
+.dstay{font-size:8pt;color:#4a5d75;margin:3mm 0 0}
+.dstrip{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;padding:3mm 12mm 0;height:41mm}
+.dstrip figure{margin:0;position:relative;overflow:hidden;border-radius:2mm}.dstrip img{width:100%;height:100%;object-fit:cover}
+.dstrip figcaption{position:absolute;left:0;right:0;bottom:0;padding:6mm 2mm 1.5mm;background:linear-gradient(transparent,rgba(0,0,0,.7));color:#fff;font-size:7.4pt;line-height:1.15}
+/* album */
+.mgalbum{padding:14mm 12mm 0}.mgalbum h2{font-size:30pt;margin-top:2mm}
+.agrid{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:5mm;margin:8mm 0 4mm;min-height:0}
+.agrid figure{margin:0;background:#fff;padding:2mm 2mm 0;border-radius:2mm;display:flex;flex-direction:column;min-height:0;box-shadow:0 1mm 3mm rgba(16,35,58,.15)}
+.agrid img{flex:1 1 0;min-height:0;height:0;width:100%;object-fit:cover}
+.agrid figcaption{font-size:7.4pt;padding:1.5mm 0 2mm;line-height:1.2}
+/* food */
+.mgfood{padding:16mm 14mm 0}.mgfood h2{font-size:34pt;margin:2mm 0 3mm}.mgfood .fhead p{margin:0;font-size:10.5pt;color:#34495e}
+.ftop{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;margin-top:7mm}
+.fcard{background:#10233a;color:#fff;border-radius:4mm;padding:5mm}
+.fcard span{display:block;font:700 7pt 'Barlow',sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#ffd166}
+.fcard b{display:block;font:800 22pt/1.1 Georgia,serif;margin:2mm 0}.fcard em{display:block;font-style:normal;font-size:9.5pt}.fcard small{opacity:.7;font-size:8pt}
+.flist{columns:2;column-gap:9mm;margin-top:7mm;font-size:9pt;flex:1;min-height:0;overflow:hidden}
+.fe{display:grid;grid-template-columns:9mm 1fr auto;gap:2mm;padding:1.5mm 0;border-bottom:.3mm dotted #cdbf9f;break-inside:avoid}
+.fe .fd{color:#8a7f68;font-weight:700}.fe .fn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fe b{font-weight:700}
+.fmore{font-size:8.5pt;color:#8a7f68;margin:0 0 3mm}
+/* cost */
+.mgcost{padding:12mm 13mm 0}.mgcost h2{font-size:30pt;margin:2mm 0 0}
+.ctiles{display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr;gap:3mm;margin-top:5mm}
+.ctile{background:#fff;border-radius:3.5mm;padding:3.5mm}.ctile span{display:block;font-size:7.4pt;color:#4a5d75;text-transform:uppercase;letter-spacing:.08em;line-height:1.2}
+.ctile b{display:block;font:800 15pt Georgia,serif;margin-top:1.5mm;color:#0f6b6b}.ctile.big{background:#10233a}.ctile.big span{color:#ffd166}.ctile.big b{color:#fff;font-size:19pt}
+.crow{display:flex;gap:6mm;align-items:center;margin-top:5mm}.cdn{width:54mm;flex:none}.mgdn{width:54mm;height:54mm;display:block}
+.cleg{list-style:none;margin:0;padding:0;flex:1;font-size:8.8pt}.cleg li{display:grid;grid-template-columns:4mm 1fr auto 10mm;gap:2mm;align-items:center;padding:1mm 0;border-bottom:.3mm dotted #cdbf9f}
+.cleg li.h{display:block;border:0;font:700 9.5pt Georgia,serif;margin-bottom:1mm}.cleg li.h small{font:400 7.5pt 'Barlow',sans-serif;color:#7a8794}
+.cleg i{width:3.2mm;height:3.2mm;border-radius:1mm}.cleg small{color:#7a8794;text-align:right}
+.cbars{margin-top:4mm;background:#fff;border-radius:4mm;padding:4mm 5mm}.cbars h3,.cfam h3{font-size:12pt}.cbars h3 small{font:400 8pt 'Barlow',sans-serif;color:#7a8794;margin-left:2mm}
+.mgbr{width:100%;max-width:172mm;height:auto;display:block;margin:0 auto}
+.cfam{margin-top:4mm}.fams{display:grid;grid-template-columns:1fr 1fr;gap:4mm;margin-top:2.5mm}
+.fam{background:#fff;border-radius:4mm;padding:4mm}.fam h4{font-size:11pt;margin-bottom:2mm}
+.fam .bar{display:grid;grid-template-columns:11mm 1fr 20mm;gap:2mm;align-items:center;font-size:8.3pt;margin:1.2mm 0}.fam .bar div{background:#f1e9d6;border-radius:2mm;height:3.4mm;overflow:hidden}.fam .bar i{display:block;height:100%;border-radius:2mm}.fam .bar b{text-align:right}
+.fam .net{margin:2mm 0 0;font-weight:700;font-size:9pt}.fam .net.up{color:#2f8f6b}.fam .net.dn{color:#c0392b}
+.ctr{margin-top:3mm;background:#fff6dc;border:.4mm solid #f0d88f;border-radius:3mm;padding:3mm 4mm;font-size:9.5pt}
+.csign{text-align:center;font:italic 10pt Georgia,serif;color:#4a5d75;margin:4mm 0 0}
+/* ---- print ---- */
+@media print{
+  @page{size:A4;margin:0}
+  html,body{background:#fff!important;margin:0!important;padding:0!important;height:auto!important;overflow:visible!important}
+  body>*:not(#mag){display:none!important}
+  #mag{position:static!important;display:block!important;overflow:visible!important;background:#fff!important;animation:none!important}
+  #mag .mgui{display:none!important}
+  #mag .mgpages{zoom:1!important;padding:0!important;background:#fff!important;display:block!important}
+  .pg{box-shadow:none!important;margin:0!important;break-after:page;page-break-after:always}
+  .pg:last-child{break-after:auto;page-break-after:auto}
+}
+</style>
+<div id="mag" aria-label="Trip magazine"></div>
 <script>
 /* ===== Plan data ===== */
 const TRIP_Y=2026,TRIP_M=11,TRIP_D=23;
@@ -1704,7 +1863,7 @@ function dayRouteUrl(d){
 
 /* ===== Timeline ===== */
 function listFocused(){const a=document.activeElement;return a&&a.closest&&a.closest('#rows')&&(a.tagName==='INPUT');}
-const OPENR={};
+const OPENR={};let RAT=null;
 function renderList(){
   const I=dayInfo(selDay),d=I.d,n=nowMin();
   document.getElementById('tlhead').innerHTML='<h2>'+esc(d.dow+' '+d.date)+'</h2><div class="msg">'+esc(d.title)+', '+d.stops.length+' stops. Tap a stop for details, tap Reached when you arrive.</div>';
@@ -1712,12 +1871,14 @@ function renderList(){
   document.getElementById('rows').innerHTML=I.rows.map(r=>{
     const s=r.s;let rc='',act='';
     if(r.st==='done'){rc=cls(r.dl);
-      act='<div class="doneline"><input class="actual" type="time" data-id="'+s.id+'" value="'+hm(r.am)+'" aria-label="Actual time for '+esc(s.name)+'"'+(canEdit?'':' disabled')+'><span class="delta s-'+rc+'">'+esc(fmtDelta(r.dl))+'</span><span class="chip s-'+rc+'">'+CLSLABEL[rc]+'</span>'+(r.c&&r.c.g?'<span class="chip s-idle" title="Logged automatically from GPS">GPS</span>':'')+'<button class="link" type="button" data-act="undo" data-id="'+s.id+'"'+(canEdit?'':' disabled')+'>Undo</button></div>'
+      act='<div class="doneline"><input class="actualDate" type="date" min="'+tripD0()+'" max="'+tripD1()+'" data-id="'+s.id+'" value="'+isoOf(r.am).slice(0,10)+'" aria-label="Actual date for '+esc(s.name)+'"'+(canEdit?'':' disabled')+'><input class="actual" type="time" data-id="'+s.id+'" value="'+hm(r.am)+'" aria-label="Actual time for '+esc(s.name)+'"'+(canEdit?'':' disabled')+'><span class="delta s-'+rc+'">'+esc(fmtDelta(r.dl))+'</span><span class="chip s-'+rc+'">'+CLSLABEL[rc]+'</span>'+(r.c&&r.c.g?'<span class="chip s-idle" title="Logged automatically from GPS">GPS</span>':'')+'<button class="link" type="button" data-act="undo" data-id="'+s.id+'"'+(canEdit?'':' disabled')+'>Undo</button></div>'
         +'<input class="note" type="text" data-id="'+s.id+'" placeholder="Add a note (traffic, queue, detour)" value="'+esc(r.c&&r.c.n||'')+'" aria-label="Note for '+esc(s.name)+'"'+(canEdit?'':' disabled')+'>';
     }else if(r.st==='skip'){rc='';act='<div class="doneline"><span class="chip s-idle">Skipped</span><button class="link" type="button" data-act="undo" data-id="'+s.id+'"'+(canEdit?'':' disabled')+'>Undo</button></div>';}
     else{
       const od=n-s.min;
-      act='<div class="btns"><button class="btn primary" type="button" data-act="reach" data-id="'+s.id+'"'+(canEdit?'':' disabled')+'>Reached</button>'+(s.opt?'<button class="btn" type="button" data-act="skip" data-id="'+s.id+'"'+(canEdit?'':' disabled')+'>Skip</button>':'')+'</div>';
+      act='<div class="btns"><button class="btn primary" type="button" data-act="reach" data-id="'+s.id+'"'+(canEdit?'':' disabled')+'>Reached</button>'+(s.opt?'<button class="btn" type="button" data-act="skip" data-id="'+s.id+'"'+(canEdit?'':' disabled')+'>Skip</button>':'')+'</div>'
+        +(RAT&&RAT.id===s.id?'<div class="ratbox"><label for="ratD">Date reached</label><input id="ratD" type="date" min="'+tripD0()+'" max="'+tripD1()+'" value="'+RAT.dt+'"><label for="ratT">Time reached</label><input id="ratT" type="time" value="'+RAT.tm+'"><div class="btns"><button class="btn primary" type="button" data-act="ratsave" data-id="'+s.id+'">Save</button><button class="btn" type="button" data-act="ratcancel">Cancel</button></div></div>'
+           :'<button class="link ratlink" type="button" data-act="reachat" data-id="'+s.id+'"'+(canEdit?'':' disabled')+'>Set date and time</button>');
       if(I.phase!=='before'&&od>15&&!s.opt&&s.min<=n)act+='<div class="late-note s-'+cls(od)+'">'+esc(fmtDur(od))+' past plan, not logged yet</div>';
       else if(s.min>n&&s.min-n<=60&&I.phase!=='before')act+='<div class="late-note msg">Due in '+esc(fmtDur(s.min-n))+'</div>';
     }
@@ -2004,6 +2165,10 @@ document.addEventListener('click',e=>{
   else if(a==='mapday'){selDay=+t.dataset.day;mapMode='day';selStop=null;renderAll();}
   else if(a==='reach'){const s=STOPS[t.dataset.id];let m=nowMin();setCheck(s.id,{s:'done',a:isoOf(m),n:(state.checks[s.id]&&state.checks[s.id].n)||''});}
   else if(a==='skip'){setCheck(t.dataset.id,{s:'skip',a:null});}
+  else if(a==='reachat'){const s=STOPS[t.dataset.id];OPENR[s.id]=true;RAT={id:s.id,dt:isoOf(s.min).slice(0,10),tm:hm(s.min)};renderList();const r=document.getElementById('row-'+s.id);if(r)r.classList.add('open');}
+  else if(a==='ratcancel'){RAT=null;renderList();}
+  else if(a==='ratsave'){const s=STOPS[t.dataset.id],d=(document.getElementById('ratD')||{}).value,tm=(document.getElementById('ratT')||{}).value;if(!/^\d{4}-\d\d-\d\d$/.test(d||'')||!/^\d\d:\d\d$/.test(tm||'')){const b=document.getElementById('ratT');if(b)b.focus();return;}
+    RAT=null;setCheck(s.id,{s:'done',a:tripDate(d)+'T'+tm,n:(state.checks[s.id]&&state.checks[s.id].n)||''});}
   else if(a==='undo'){setCheck(t.dataset.id,{s:'cleared',a:null,n:''});}
   else if(a==='setpos'){
     const inp=document.getElementById('posIn');const p=parsePos(inp.value);
@@ -2024,7 +2189,8 @@ document.addEventListener('input',e=>{if(e.target&&(e.target.id==='lgQ'||e.targe
 document.addEventListener('input',e=>{if(e.target&&(e.target.id==='exAmt'||e.target.classList.contains('exPcIn')))exSharesUpdate();});
 document.addEventListener('change',e=>{if(e.target&&(e.target.classList.contains('exSp')))exSharesUpdate();if(e.target&&e.target.name==='exRat'){const b=document.getElementById('exPc');if(b)b.style.display=e.target.value==='pct'?'':'none';exSharesUpdate();return;}if(e.target&&e.target.id==='addAfter'){addDefaultTime();return;}
   const t=e.target;if(!t.dataset||!t.dataset.id)return;
-  if(t.classList.contains('actual')&&t.value){const s=STOPS[t.dataset.id];setCheck(s.id,{s:'done',a:isoOf(s.day===undefined?0:DAYS[s.day].t0+hhmm(t.value))});}
+  if((t.classList.contains('actual')||t.classList.contains('actualDate'))&&t.value){const s=STOPS[t.dataset.id],L=t.closest('.doneline'),dv=L&&L.querySelector('.actualDate'),tv=L&&L.querySelector('.actual');
+    const cur=(state.checks[s.id]||{}).a||isoOf(s.min);const d=(dv&&dv.value)||cur.slice(0,10),tm=(tv&&tv.value)||cur.slice(11,16);setCheck(s.id,{s:'done',a:tripDate(d)+'T'+tm});}
   else if(t.classList.contains('note')){setCheck(t.dataset.id,{n:t.value.slice(0,200)});}
 });
 window.addEventListener('hashchange',()=>{const m=/^#day-(\d)$/.exec(location.hash);if(m&&+m[1]>=1&&+m[1]<=9){selDay=+m[1]-1;renderAll();}});
@@ -2053,6 +2219,290 @@ function centerTab(){const n=document.getElementById('tabs');if(!n)return;const 
 document.addEventListener('click',e=>{const x=e.target.closest&&e.target.closest('li.row .exp');if(!x||e.target.closest('a,button,input,select,textarea'))return;const r=x.closest('li.row');r.classList.toggle('open');OPENR[r.dataset.stop]=r.classList.contains('open');});
 (function(){const ra=renderAll;let last=-1;renderAll=function(){ra();if(last!==selDay){last=selDay;['banner','tlhead','rows'].forEach(id=>{const e=document.getElementById(id);if(e){e.classList.remove('enter');void e.offsetWidth;e.classList.add('enter');}});centerTab();}};})();
 try{setView(localStorage.getItem('kerala-view')||'plan',true);}catch(e){setView('plan',true);}
+
+/* ===== Trip magazine ===== */
+const MG={on:false,step:'pick',ph:[],title:'Kerala Loop',sub:'Nine days, one car and a lot of food',crew:'',cover:null,msg:'',busy:false,pages:'',err:''};
+const MG_MAX=20;
+const MG_COL=['#e2674a','#e3a72f','#2f8f6b','#0f6b6b','#3b82c4','#8b6bb1','#d45d93','#c97b2a','#4a5d75'];
+const MG_CAT={food:['Food','#e2674a'],snacks:['Snacks and drinks','#e3a72f'],fuel:['Fuel','#4a5d75'],toll:['Toll','#8b6bb1'],stay:['Stay','#0f6b6b'],medical:['Medical','#c0392b'],shopping:['Shopping','#d45d93'],gifts:['Gifts','#c97b2a'],tickets:['Tickets','#3b82c4'],parking:['Parking','#7f8c8d'],transport:['Local transport','#6b8e23'],tips:['Tips','#2f8f6b'],other:['Other','#b8a98a']};
+const MG_CITIES=[['Bengaluru',12.97,77.59],['Munnar',10.09,77.06],['Vagamon',9.69,76.90],['Kollam',8.89,76.58],['Alleppey',9.49,76.33],['Kochi',9.93,76.27],['Kozhikode',11.25,75.78]];
+
+/* --- EXIF (JPEG): date taken and GPS --- */
+function mgTiff(v,b){
+  const le=v.getUint16(b)===0x4949,u16=o=>v.getUint16(o,le),u32=o=>v.getUint32(o,le);
+  if(u16(b+2)!==42)return null;
+  const ifd=off=>{const out={},n=u16(b+off);
+    for(let i=0;i<n;i++){const e=b+off+2+i*12,tag=u16(e),typ=u16(e+2),cnt=u32(e+4),sz={1:1,2:1,3:2,4:4,5:8,7:1,9:4,10:8}[typ]||1,dp=sz*cnt<=4?e+8:b+u32(e+8);let val=null;
+      if(typ===2){let s='';for(let k=0;k<cnt-1;k++)s+=String.fromCharCode(v.getUint8(dp+k));val=s;}
+      else if(typ===5){val=[];for(let k=0;k<cnt;k++){const nn=v.getUint32(dp+k*8,le),dd=v.getUint32(dp+k*8+4,le);val.push(dd?nn/dd:0);}}
+      else if(typ===3)val=u16(dp);else if(typ===4)val=u32(dp);
+      out[tag]=val;}
+    return out;};
+  const i0=ifd(u32(b+4)),res={};let ex=null;
+  if(i0[0x8769]!=null)ex=ifd(i0[0x8769]);
+  const dt=(ex&&(ex[0x9003]||ex[0x9004]))||i0[0x0132];
+  if(typeof dt==='string'&&/^\d{4}:\d\d:\d\d \d\d:\d\d/.test(dt))res.t=dt.slice(0,4)+'-'+dt.slice(5,7)+'-'+dt.slice(8,10)+'T'+dt.slice(11,16);
+  if(i0[0x8825]!=null){const g=ifd(i0[0x8825]);
+    if(g[2]&&g[4]&&g[2].length>=3&&g[4].length>=3){let la=g[2][0]+g[2][1]/60+g[2][2]/3600,ln=g[4][0]+g[4][1]/60+g[4][2]/3600;if(g[1]==='S')la=-la;if(g[3]==='W')ln=-ln;if(isFinite(la)&&isFinite(ln)&&(la||ln)){res.lat=+la.toFixed(6);res.lng=+ln.toFixed(6);}}}
+  return res;
+}
+function mgExif(buf){
+  try{const v=new DataView(buf);if(v.byteLength<4||v.getUint16(0)!==0xFFD8)return {};
+    let o=2;while(o+4<v.byteLength){const mk=v.getUint16(o);if(mk===0xFFDA||mk<0xFF00)break;const len=v.getUint16(o+2);
+      if(mk===0xFFE1&&v.getUint32(o+4)===0x45786966)return mgTiff(v,o+10)||{};o+=2+len;}}catch(e){}
+  return {};
+}
+async function mgBitmap(file){
+  try{return await createImageBitmap(file,{imageOrientation:'from-image'});}
+  catch(e){return await new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=u;});}
+}
+async function mgEncode(file,edge,q,thumbEdge){
+  const b=await mgBitmap(file),w=b.width||b.naturalWidth,h=b.height||b.naturalHeight;
+  const enc=(e,qq)=>{const k=Math.min(1,e/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(b,0,0,c.width,c.height);return {url:c.toDataURL('image/jpeg',qq),w:c.width,h:c.height};};
+  const big=enc(edge,q),th=enc(thumbEdge,.7);if(b.close)b.close();return {big,th};
+}
+
+/* --- Map a photo onto the trip --- */
+function mgStop(id){let r=null;DAYS.forEach(d=>d.stops.forEach(s=>{if(s.id===id)r=s;}));return r;}
+function mgDayOf(iso){if(!iso)return null;const d=iso.slice(0,10);if(d<tripD0()||d>tripD1())return null;return Math.round((minOfIso(d+'T00:00')-dayStart(0))/1440);}
+const ROWT=s=>{const c=state.checks[s.id];return (c&&c.s==='done'&&c.a)?minOfIso(c.a):s.min;};
+function mgPlace(p){
+  const di=mgDayOf(p.t);p.dist=null;
+  const nt=p.t?minOfIso(p.t):null;
+  const near=ks=>{let b=null;const all=[];ks.forEach(k=>DAYS[k].stops.forEach(s=>{const dd=hav([p.lat,p.lng],s.ll);all.push({d:dd,s,k});if(!b||dd<b.d)b={d:dd,s,k};}));
+    if(b&&nt!=null){const c=all.filter(x=>x.d<=b.d+1.5&&x.d<=6);let bt=null;c.forEach(x=>{const df=Math.abs((ROWT(x.s))-nt);if(!bt||df<bt.df)bt={df,x};});if(bt)b=bt.x;}
+    return b;};
+  if(p.lat!=null){
+    const bd=di!=null?near([di]):null,bg=near(DAYS.map((_,k)=>k));
+    if(bd&&bd.d<=30){p.day=di;p.sid=bd.s.id;p.dist=bd.d;}
+    else if(di!=null){p.day=di;p.sid=(bg&&bg.d<=5)?bg.s.id:null;p.dist=bg?bg.d:null;}
+    else{p.day=bg.k;p.sid=bg.s.id;p.dist=bg.d;}
+    p.how='gps';
+  }else if(di!=null){
+    p.day=di;const n=minOfIso(p.t),rows=rowsOf(di);let pick=rows[0];
+    rows.forEach(r=>{const tm=r.am!=null?r.am:r.s.min;if(tm<=n)pick=r;});
+    p.sid=pick.s.id;p.how='time';
+  }else{p.day=0;p.sid=null;p.how='none';}
+}
+function mgLabel(p){
+  const s=p.sid?mgStop(p.sid):null;
+  if(s)return (p.how==='gps'&&p.dist>5?'On the road':(p.how==='gps'&&p.dist>2?'Near ':''))+(p.how==='gps'&&p.dist>5?'':s.name);
+  if(p.lat!=null)return 'On the road, '+p.lat.toFixed(3)+', '+p.lng.toFixed(3);
+  return 'Somewhere on the trip';
+}
+const mgCap=p=>p.cap||mgLabel(p);
+
+/* --- Data for the magazine --- */
+function mgData(){
+  const S=calcSettle(),P=S.P,dates=DAYS.map((d,i)=>isoOf(dayStart(i)).slice(0,10));
+  const exp=kvs('~exp~').sort((a,b)=>a.t<b.t?-1:1),logs=kvs('~log~').sort((a,b)=>a.t<b.t?-1:1);
+  const days=DAYS.map((d,i)=>{
+    const rows=rowsOf(i),done=rows.filter(r=>r.st==='done'),dt=dates[i];
+    const ex=exp.filter(e=>e.t.slice(0,10)===dt),lg=logs.filter(l=>l.t.slice(0,10)===dt&&!(l.type==='fuel'&&l.title==='Filled the tank'));
+    const spent=ex.reduce((a,e)=>a+e.amt,0),stay=ex.filter(e=>e.cat==='stay').reduce((a,e)=>a+e.amt,0);
+    const road=(typeof ROAD!=='undefined'&&typeof roadKey==='function')?ROAD[roadKey(i)]:null;let km=road&&road.km?road.km:0;if(!km){const m=/(\d+)\s*km/.exec(d.pdf||'');km=m?+m[1]:0;}
+    return {i,d,dt,rows,done,ex,lg,spent,stay,km,ph:MG.ph.filter(p=>p.day===i).sort((a,b)=>(a.t||'')<(b.t||'')?-1:1),col:MG_COL[i%MG_COL.length]};
+  });
+  return {S,P,days,exp,logs};
+}
+const mgR=p=>'₹'+Math.round(p/100).toLocaleString('en-IN');
+const mgK=n=>{n=n/100;return n>=100000?(n/100000).toFixed(n>=1000000?0:1).replace(/\.0$/,'')+'L':(n>=1000?(n/1000).toFixed(n>=10000?0:1).replace(/\.0$/,'')+'k':String(Math.round(n)));};
+const mgDate=iso=>{const m=minOfIso(iso.slice(0,10)+'T00:00');return dateLabel(m);};
+
+/* --- SVG pieces --- */
+function mgMapSvg(D,W,H){
+  const X=lng=>((lng-75.3)/2.7*W),Y=lat=>((13.1-lat)/4.5*H);
+  let s='<svg viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg" class="mgmap"><defs><clipPath id="mgclip"><rect width="'+W+'" height="'+H+'" rx="10"/></clipPath></defs><g clip-path="url(#mgclip)"><rect width="'+W+'" height="'+H+'" fill="#f3e9d2"/>';
+  const cp=COAST.map(c=>X(c[1]).toFixed(1)+','+Y(c[0]).toFixed(1));
+  s+='<polygon points="0,0 0,'+H+' '+cp.join(' ')+'" fill="#cfe6ee"/><polyline points="'+cp.join(' ')+'" fill="none" stroke="#9fc5d3" stroke-width="2"/>';
+  s+='<text x="10" y="'+(H*0.64)+'" font-size="9.5" fill="#7fa9ba" font-style="italic" letter-spacing="2.2">ARABIAN SEA</text>';
+  D.days.forEach(dd=>{
+    const road=(typeof ROAD!=='undefined'&&typeof roadKey==='function')?ROAD[roadKey(dd.i)]:null;
+    const pts=(road&&road.pts&&road.pts.length>2)?road.pts:dd.d.stops.map(x=>x.ll);
+    s+='<polyline points="'+pts.map(q=>X(q[1]).toFixed(1)+','+Y(q[0]).toFixed(1)).join(' ')+'" fill="none" stroke="'+dd.col+'" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>';
+  });
+  MG_CITIES.forEach(c=>{const x=X(c[2]),y=Y(c[1]),left=c[0]==='Bengaluru'||c[0]==='Kochi';s+='<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="2.6" fill="#10233a"/><text x="'+(left?x-8:x+9).toFixed(1)+'" y="'+(y+(c[0]==='Bengaluru'?-7:3.5)).toFixed(1)+'" text-anchor="'+(left?'end':'start')+'" font-size="10" font-weight="700" fill="#10233a" paint-order="stroke" stroke="#f3e9d2" stroke-width="2.8">'+c[0]+'</text>';});
+  D.days.forEach(dd=>{const st=dd.d.stops,L=st[st.length-1],x=X(L.ll[1]),y=Y(L.ll[0]);s+='<g><circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="8" fill="'+dd.col+'" stroke="#fff" stroke-width="2"/><text x="'+x.toFixed(1)+'" y="'+(y+3.6).toFixed(1)+'" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">'+(dd.i+1)+'</text></g>';});
+  MG.ph.forEach((p,k)=>{let ll=null;if(p.lat!=null)ll=[p.lat,p.lng];else if(p.sid){const st=mgStop(p.sid);if(st)ll=st.ll;}if(!ll)return;
+    const a=k*2.4,x=X(ll[1])+Math.cos(a)*10,y=Y(ll[0])+Math.sin(a)*10;
+    s+='<g><circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="6.2" fill="#10233a" stroke="#ffd166" stroke-width="1.8"/><text x="'+x.toFixed(1)+'" y="'+(y+2.8).toFixed(1)+'" text-anchor="middle" font-size="7.6" font-weight="700" fill="#fff">'+(k+1)+'</text></g>';});
+  return s+'</g></svg>';
+}
+function mgArc(cx,cy,r,a0,a1){const p=a=>[cx+r*Math.cos(a),cy+r*Math.sin(a)],A=p(a0),B=p(a1);return 'M'+A[0].toFixed(2)+' '+A[1].toFixed(2)+' A'+r+' '+r+' 0 '+((a1-a0)>Math.PI?1:0)+' 1 '+B[0].toFixed(2)+' '+B[1].toFixed(2);}
+function mgDonut(items,total){
+  let a=-Math.PI/2,s='<svg viewBox="0 0 160 160" class="mgdn">';
+  if(!total){return s+'<circle cx="80" cy="80" r="56" fill="none" stroke="#e6dcc6" stroke-width="26"/></svg>';}
+  items.forEach(it=>{const f=it.v/total,a1=a+f*Math.PI*2;if(f>=0.999)s+='<circle cx="80" cy="80" r="56" fill="none" stroke="'+it.c+'" stroke-width="26"/>';else s+='<path d="'+mgArc(80,80,56,a,a1-0.012)+'" fill="none" stroke="'+it.c+'" stroke-width="26"/>';a=a1;});
+  return s+'<text x="80" y="76" text-anchor="middle" font-size="11" fill="#6b7a8c">Everyday</text><text x="80" y="94" text-anchor="middle" font-size="17" font-weight="800" fill="#10233a">'+esc('₹'+mgK(total))+'</text></svg>';
+}
+function mgBars(D){
+  const W=420,H=170,pl=6,pb=26,pt=22,vals=D.days.map(d=>d.spent-d.stay),mx=Math.max(1,...vals),bw=(W-pl*2)/vals.length;
+  let s='<svg viewBox="0 0 '+W+' '+H+'" class="mgbr">';
+  [0.5,1].forEach(f=>{const y=pt+(H-pt-pb)*(1-f);s+='<line x1="'+pl+'" x2="'+(W-pl)+'" y1="'+y+'" y2="'+y+'" stroke="#e6dcc6" stroke-dasharray="3 4"/>';});
+  vals.forEach((v,i)=>{const h=(H-pt-pb)*v/mx,x=pl+i*bw+bw*0.16,w=bw*0.68,y=H-pb-h;
+    s+='<rect x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+w.toFixed(1)+'" height="'+Math.max(h,v>0?2:0).toFixed(1)+'" rx="5" fill="'+D.days[i].col+'"/>';
+    if(v>0)s+='<text x="'+(x+w/2).toFixed(1)+'" y="'+(y-5).toFixed(1)+'" text-anchor="middle" font-size="10.5" font-weight="700" fill="#10233a">'+esc(mgK(v))+'</text>';
+    s+='<text x="'+(x+w/2).toFixed(1)+'" y="'+(H-12)+'" text-anchor="middle" font-size="10.5" fill="#4a5d75">'+D.days[i].dt.slice(8)+'</text>';});
+  return s+'</svg>';
+}
+
+/* --- Pages --- */
+const mgImg=(p,c)=>'<img class="'+(c||'')+'" src="'+p.big.url+'" alt="">';
+function mgFoot(){return '<div class="mgfoot"><span>KERALA LOOP &nbsp;·&nbsp; DEC 2026</span><b>{{n}}</b></div>';}
+function mgCover(D){
+  const cp=MG.ph.find(p=>p.id===MG.cover)||MG.ph[0];
+  const P=D.P,crew=MG.crew||P.map(p=>p.name+"'s family").join('  ·  ');
+  return '<section class="pg mgcover">'+(cp?mgImg(cp,'bgimg'):'<div class="bgimg nophoto"></div>')+'<div class="shade"></div>'
+   +'<div class="ctop"><span>TRAVEL ISSUE</span><span>23 to 31 DEC 2026</span></div>'
+   +'<div class="cmid"><div class="kick">'+esc(crew)+'</div><h1>'+esc(MG.title)+'</h1><p>'+esc(MG.sub)+'</p></div>'
+   +'<div class="cbot"><div>Bengaluru<i>›</i>Munnar<i>›</i>Vagamon<i>›</i>Kollam<i>›</i>Alleppey<i>›</i>Kozhikode<i>›</i>Bengaluru</div><small>A Maruti XL6, six travellers and nine days. Made with the trip tracker.</small></div></section>';
+}
+function mgGlance(D){
+  const done=D.days.reduce((a,d)=>a+d.done.length,0),daysOn=D.days.filter(d=>d.done.length||d.ex.length).length;
+  const km=Math.round(D.days.reduce((a,d)=>a+d.km,0)),fuel=D.exp.filter(e=>e.cat==='fuel').length,meals=D.exp.filter(e=>e.cat==='food'||e.cat==='snacks').length;
+  const allDone=[];D.days.forEach(d=>d.done.forEach(r=>allDone.push(r)));allDone.sort((a,b)=>a.am-b.am);
+  const f=allDone[0],l=allDone[allDone.length-1];
+  const intro=f?('We rolled out from <b>'+esc(f.s.name)+'</b> at <b>'+hm(f.am)+'</b> on '+esc(dateLabel(f.am))+(l&&l!==f?', and the last check-in of the trip was <b>'+esc(l.s.name)+'</b> on '+esc(dateLabel(l.am))+'.':'.')):'Nine days, a loop through the hills, the backwaters and the coast.';
+  const tile=(v,l)=>'<div class="tile"><b>'+v+'</b><span>'+l+'</span></div>';
+  const byk=D.days.slice().sort((a,b)=>b.km-a.km)[0],bys=D.days.slice().sort((a,b)=>(b.spent-b.stay)-(a.spent-a.stay))[0],byp=D.days.slice().sort((a,b)=>b.ph.length-a.ph.length)[0];
+  const card=(k,t,s)=>'<div class="hc"><span>'+k+'</span><b>'+t+'</b><small>'+s+'</small></div>';
+  const hi=(byk&&byk.km?card('LONGEST DRIVE','Day '+(byk.i+1)+' · ≈'+Math.round(byk.km)+' km',esc(byk.d.title)):'')+(bys&&(bys.spent-bys.stay)>0?card('BIGGEST EVERYDAY SPEND','Day '+(bys.i+1)+' · '+mgR(bys.spent-bys.stay),esc(bys.d.title)):'')+(byp&&byp.ph.length?card('MOST PHOTOGRAPHED','Day '+(byp.i+1)+' · '+byp.ph.length+' photos',esc(byp.d.title)):card('MOST STOPS','Day '+(D.days.slice().sort((a,b)=>b.done.length-a.done.length)[0].i+1),'reached in a single day'));
+  const dl=D.days.map(d=>'<div><i style="background:'+d.col+'">'+(d.i+1)+'</i><b>'+esc(d.d.date)+'</b><span>'+esc(d.d.title)+'</span></div>').join('');
+  return '<section class="pg mgglance"><div class="ghead"><span class="eyebrow">THE TRIP AT A GLANCE</span><h2>Nine days.<br>One big loop.</h2><p>'+intro+'</p></div>'
+   +'<div class="gwrap"><div class="gleft"><div class="gtiles">'+tile(daysOn+'<small>/9</small>','days on the road')+tile(done,'stops reached')+tile('≈'+km+'<small> km</small>','of road')+tile(fuel,'fuel stops')+tile(meals,'meals and snacks logged')+tile(MG.ph.length,'photos in this issue')+'</div><div class="gdays">'+dl+'</div></div>'
+   +'<div class="gmap">'+mgMapSvg(D,300,491)+'<div class="gleg"><span><i class="d"></i> overnight stop, by day</span><span><i class="ph"></i> photo spots</span></div></div></div>'+'<div class="ghi">'+hi+'</div>'+mgFoot()+'</section>';
+}
+function mgDayPage(D,dd){
+  const ph=dd.ph,hero=ph[0],pol=ph.slice(1,3),strip=ph.slice(3,6);
+  const any=dd.done.length>0;
+  const tl=dd.rows.map(r=>{const k=r.st==='done'?'done':(r.st==='skip'?'skip':'open'),tm=r.st==='done'?hm(r.am):hm(r.s.min),note=r.c&&r.c.n?r.c.n:'';
+    return '<li class="'+k+'"><span class="tm">'+tm+'</span><span class="dt"></span><span class="tx"><b>'+esc(r.s.name)+'</b>'+(r.st==='skip'?' <i>skipped</i>':(r.st==='open'&&any?' <i>planned</i>':''))+(note?'<em>'+esc(note)+'</em>':'')+'</span></li>';}).join('');
+  const notes=dd.lg.map(l=>'<div class="mgnote"><b>'+esc(l.title||'Note')+'</b>'+(l.note?' '+esc(l.note):'')+(l.place?'<small>'+esc(l.place)+'</small>':'')+'</div>').join('');
+  let quote='';const qs=[];dd.rows.forEach(r=>{if(r.c&&r.c.n)qs.push(r.c.n);});dd.lg.forEach(l=>{if(l.note)qs.push(l.note);});qs.sort((a,b)=>b.length-a.length);const q=qs.find(x=>x.length<=150);if(q)quote='<blockquote>“'+esc(q)+'”</blockquote>';
+  const topc={};dd.ex.forEach(e=>{if(e.cat!=='stay')topc[e.cat]=(topc[e.cat]||0)+e.amt;});const tk=Object.keys(topc).sort((a,b)=>topc[b]-topc[a])[0];
+  const stats='<div class="dstats"><div><b>'+dd.done.length+'/'+dd.rows.length+'</b><span>stops</span></div><div><b>'+(dd.km?'≈'+Math.round(dd.km):'–')+'</b><span>km</span></div><div><b>'+(dd.spent?esc('₹'+mgK(dd.spent)):'–')+'</b><span>spent</span></div></div>'
+    +(tk?'<p class="dtop">Biggest everyday spend: <b>'+esc(MG_CAT[tk]?MG_CAT[tk][0]:tk)+'</b> '+esc(mgR(topc[tk]))+'</p>':'');
+  const stayTxt=dd.d.stay?dd.d.stay.split('.')[0]:'';
+  const mo=dd.ex.slice().sort((a,b)=>b.amt-a.amt).slice(0,6),money=mo.length?'<h3 class="h2">Where the money went</h3><ul class="dmoney">'+mo.map(e=>'<li><span>'+esc(e.what)+'</span><b>'+esc(mgR(e.amt))+'</b></li>').join('')+'</ul>':'';
+  const polh=pol.map((p,k)=>'<figure class="pol" style="transform:rotate('+(k?2.2:-2.4)+'deg)">'+mgImg(p)+'<figcaption>'+esc(mgCap(p))+'</figcaption></figure>').join('');
+  const sth=strip.length?'<div class="dstrip" style="grid-template-columns:repeat('+strip.length+',1fr)">'+strip.map(p=>'<figure>'+mgImg(p)+'<figcaption>'+esc(mgCap(p))+'</figcaption></figure>').join('')+'</div>':'';
+  return '<section class="pg mgday'+(strip.length?' hasstrip':'')+'" style="--c:'+dd.col+'"><div class="dhero">'+(hero?mgImg(hero,'bgimg'):'<div class="bgimg nophoto"></div>')+'<div class="shade"></div>'
+   +'<div class="dnum">'+p2(dd.i+1)+'</div><div class="dhead"><span>'+esc(D.days[dd.i].d.dow.toUpperCase()+' '+D.days[dd.i].d.date.toUpperCase())+'</span><h2>'+esc(dd.d.title)+'</h2>'+(hero?'<small>'+esc(mgCap(hero))+'</small>':'')+'</div></div>'
+   +'<div class="dbody"><div class="dcol1"><h3>'+(any?'How the day went':'The plan for the day')+'</h3><ol class="mgtl">'+tl+'</ol>'+notes+money+'</div>'
+   +'<div class="dcol2">'+stats+polh+(ph.length<2?'<div class="dnight"><span>WHERE WE SLEPT</span><b>'+esc(dd.d.stay?dd.d.stay.split('.')[0].split(',')[0]:'On the road')+'</b></div>':'')+quote+(stayTxt?'<p class="dstay"><b>Stay</b> '+esc(stayTxt)+'</p>':'')+'</div></div>'+sth+mgFoot()+'</section>';
+}
+function mgAlbum(D,extra){
+  const pages=[];for(let i=0;i<extra.length;i+=9){const ch=extra.slice(i,i+9);
+    pages.push('<section class="pg mgalbum"><div class="ahead"><span class="eyebrow">THE ALBUM</span><h2>More moments</h2></div><div class="agrid">'+ch.map(p=>'<figure>'+mgImg(p)+'<figcaption><b>'+esc(D.days[p.day].d.date)+'</b> '+esc(mgCap(p))+'</figcaption></figure>').join('')+'</div>'+mgFoot()+'</section>');}
+  return pages;
+}
+function mgFood(D){
+  const fe=D.exp.filter(e=>e.cat==='food'||e.cat==='snacks');if(!fe.length)return '';
+  const tot=fe.reduce((a,e)=>a+e.amt,0),big=fe.slice().sort((a,b)=>b.amt-a.amt),top=big.slice(0,3),avg=tot/fe.length;
+  const list=fe.slice(0,40).map(e=>'<div class="fe"><span class="fd">'+esc(e.t.slice(8,10)+'/'+e.t.slice(5,7))+'</span><span class="fn">'+esc(e.what)+'</span><b>'+esc(mgR(e.amt))+'</b></div>').join('');
+  return '<section class="pg mgfood"><div class="fhead"><span class="eyebrow">THE FOOD DIARY</span><h2>We travel to eat.</h2><p>'+fe.length+' meals, snacks and drinks logged, '+esc(mgR(tot))+' in all, about '+esc(mgR(avg))+' each.</p></div>'
+   +'<div class="ftop">'+top.map((e,k)=>'<div class="fcard"><span>#'+(k+1)+' biggest bill</span><b>'+esc(mgR(e.amt))+'</b><em>'+esc(e.what)+'</em><small>'+esc(mgDate(e.t))+'</small></div>').join('')+'</div>'
+   +'<div class="flist">'+list+'</div>'+(fe.length>40?'<p class="fmore">and '+(fe.length-40)+' more</p>':'')+mgFoot()+'</section>';
+}
+function mgCost(D){
+  const S=D.S,P=D.P,tw=P.reduce((a,p)=>a+(+p.w||1),0)||1,total=S.total,stay=D.exp.filter(e=>e.cat==='stay').reduce((a,e)=>a+e.amt,0),daily=total-stay;
+  const cats={};D.exp.forEach(e=>{if(e.cat!=='stay')cats[e.cat]=(cats[e.cat]||0)+e.amt;});
+  let items=Object.keys(cats).map(k=>({k,v:cats[k],n:(MG_CAT[k]||[k])[0],c:(MG_CAT[k]||[0,'#b8a98a'])[1]})).sort((a,b)=>b.v-a.v);
+  if(items.length>7){const rest=items.slice(6).reduce((a,i)=>a+i.v,0);items=items.slice(0,6).concat([{k:'other',v:rest,n:'Other',c:'#b8a98a'}]);}
+  const leg=items.map(i=>'<li><i style="background:'+i.c+'"></i><span>'+esc(i.n)+'</span><b>'+esc(mgR(i.v))+'</b><small>'+(daily?Math.round(100*i.v/daily):0)+'%</small></li>').join('');
+  const maxv=Math.max(1,...P.map(p=>Math.max(S.paid[p.id],S.share[p.id])));
+  const fam=P.map(p=>{const net=S.bal[p.id];return '<div class="fam"><h4>'+esc(p.name)+(P.length?'’s family':'')+'</h4>'
+    +'<div class="bar"><span>Paid</span><div><i style="width:'+(100*S.paid[p.id]/maxv).toFixed(1)+'%;background:#0f6b6b"></i></div><b>'+esc(mgR(S.paid[p.id]))+'</b></div>'
+    +'<div class="bar"><span>Share</span><div><i style="width:'+(100*S.share[p.id]/maxv).toFixed(1)+'%;background:#e3a72f"></i></div><b>'+esc(mgR(S.share[p.id]))+'</b></div>'
+    +'<p class="net '+(net>0?'up':(net<0?'dn':''))+'">'+(Math.abs(net)<100?'All square':(net>0?'Gets back '+esc(mgR(net)):'Owes '+esc(mgR(-net))))+'</p></div>';}).join('');
+  const tr=S.tr.length?S.tr.map(x=>esc(pname(x.from))+' pays '+esc(pname(x.to))+' <b>'+esc(mgR(x.amt))+'</b>').join('<br>'):'Everyone is settled up.';
+  const tile=(v,l,c)=>'<div class="ctile '+(c||'')+'"><span>'+l+'</span><b>'+v+'</b></div>';
+  const days=D.days.filter(d=>d.ex.length).length||1;
+  return '<section class="pg mgcost"><div class="chead"><span class="eyebrow">THE BILL</span><h2>What the trip cost</h2></div>'
+   +'<div class="ctiles">'+tile(esc(mgR(total)),'Total spend','big')+tile(esc(mgR(Math.round(total/tw))),'Per person ('+tw+' travellers)')+tile(esc(mgR(stay)),'Stays')+tile(esc(mgR(daily)),'Everything else')+'</div>'
+   +'<div class="crow"><div class="cdn">'+mgDonut(items,daily)+'</div><ul class="cleg"><li class="h">Everyday spend by category <small>(stays shown separately)</small></li>'+leg+'</ul></div>'
+   +'<div class="cbars"><h3>Day by day <small>everyday spend, stays excluded</small></h3>'+mgBars(D)+'</div>'
+   +'<div class="cfam"><h3>Who paid, who owes</h3><div class="fams">'+fam+'</div><div class="ctr">'+tr+'</div></div>'
+   +'<p class="csign">Thanks for the ride. See you on the next loop.</p>'+mgFoot()+'</section>';
+}
+function mgBuild(){
+  const D=mgData();const counts={};MG.ph.forEach(p=>{counts[p.day]=(counts[p.day]||0)+1;});
+  const pages=[mgCover(D),mgGlance(D)];
+  const extra=[];
+  D.days.forEach(dd=>{extra.push(...dd.ph.slice(6));dd.ph=dd.ph.slice(0,6);pages.push(mgDayPage(D,dd));});
+  mgAlbum(D,extra).forEach(x=>pages.push(x));
+  const f=mgFood(D);if(f)pages.push(f);
+  pages.push(mgCost(D));
+  return pages.map((h,i)=>h.replace('{{n}}',p2(i+1))).join('');
+}
+
+/* --- Screens --- */
+function mgRender(){
+  const el=document.getElementById('mag');if(!el)return;
+  let h='<div class="mgui"><div class="mgtop"><button type="button" class="btn" data-mg="close">Close</button><b>Trip magazine</b><span></span></div>';
+  if(MG.step==='pick'||MG.step==='review'){
+    h+='<section class="card mgc"><h2>Your trip magazine</h2><p class="msg">Pick up to '+MG_MAX+' photos from your gallery. I place each one on your route using where and when it was taken, shrink it for a sharp print, and lay out a magazine with a page for every day, a food diary and the trip cost at the end.</p>'
+      +'<label class="btn primary mgpick" for="magFiles">'+(MG.ph.length?'Add more photos ('+MG.ph.length+' of '+MG_MAX+')':'Choose photos from gallery')+'</label><input id="magFiles" type="file" accept="image/*" multiple hidden>'
+      +(MG.ph.length&&!MG.busy?'<button type="button" class="btn" style="width:100%;margin-top:8px;min-height:46px" data-mg="make">Make the magazine now</button>':'')+(MG.busy?'<p class="msg">'+esc(MG.busy)+'</p>':'')+(MG.msg?'<p class="msg">'+esc(MG.msg)+'</p>':'')+'</section>';
+    if(MG.ph.length){
+      h+='<section class="card mgc"><h3>Check where each photo goes</h3><p class="msg">Tag <b>GPS</b> means the phone saved the location. <b>Time</b> means I used the time it was taken. Change the day or place if something looks off. Tap the star to pick the cover.</p><div class="mglist">';
+      MG.ph.forEach((p,k)=>{const di=p.day,st=DAYS[di].stops;
+        h+='<div class="mgph" data-i="'+k+'"><div class="th"><img src="'+p.th.url+'" alt=""><button type="button" class="star'+(MG.cover===p.id?' on':'')+'" data-mg="cover" data-i="'+k+'" aria-label="Use as cover">★</button></div>'
+         +'<div class="fm"><div class="tg"><span class="chip s-'+(p.how==='gps'||p.how==='manual'?'ok':(p.how==='time'?'late':'idle'))+'">'+(p.how==='gps'?'GPS':(p.how==='manual'?'Set by you':(p.how==='time'?'Time':'Pick a day')))+'</span> <small>'+(p.t?esc(p.t.replace('T',' ')):'no date found')+'</small><button type="button" class="link" data-mg="rm" data-i="'+k+'">Remove</button></div>'
+         +'<div class="two"><select data-mg-sel="day" data-i="'+k+'" aria-label="Day">'+DAYS.map((d,j)=>'<option value="'+j+'"'+(j===di?' selected':'')+'>Day '+(j+1)+', '+esc(d.date)+'</option>').join('')+'</select>'
+         +'<select data-mg-sel="stop" data-i="'+k+'" aria-label="Place"><option value="">Somewhere on the road</option>'+st.map(s=>'<option value="'+s.id+'"'+(s.id===p.sid?' selected':'')+'>'+esc(s.name.slice(0,42))+'</option>').join('')+'</select></div>'
+         +'<input type="text" data-mg-cap="'+k+'" placeholder="Caption (optional). Default: '+esc(mgLabel(p))+'" value="'+esc(p.cap||'')+'"></div></div>';});
+      h+='</div></section>';
+    }
+    h+='<section class="card mgc"><h3>Title</h3><label for="mgT">Magazine title</label><input id="mgT" type="text" value="'+esc(MG.title)+'"><label for="mgS">Tagline</label><input id="mgS" type="text" value="'+esc(MG.sub)+'"><label for="mgC">Crew line on the cover</label><input id="mgC" type="text" placeholder="Raghavendra’s family  ·  Yeshwanth’s family" value="'+esc(MG.crew)+'">'
+      +'<div class="btns" style="margin-top:12px"><button type="button" class="btn primary" data-mg="make">Make the magazine</button></div>'+(MG.ph.length?'':'<p class="msg">You can also make it without photos and add them later.</p>')+(MG.err?'<p class="msg s-behind">'+esc(MG.err)+'</p>':'')+'</section></div>';
+  }else{
+    h+='<div class="mgbar"><button type="button" class="btn" data-mg="back">Back to photos</button><button type="button" class="btn primary" data-mg="print">Save as PDF</button></div><p class="msg mghint">In the print window, choose <b>Save as PDF</b>, paper <b>A4</b>, margins <b>None</b>. Then share the file to the group.</p></div><div class="mgpages" id="mgpages">'+MG.pages+'</div>';
+    el.innerHTML=h;mgZoom();return;
+  }
+  el.innerHTML=h+'<div class="mgpages" id="mgpages" style="display:none"></div>';
+}
+function mgZoom(){const e=document.getElementById('mgpages');if(e)e.style.zoom=Math.min(1,(window.innerWidth-20)/793.7).toFixed(3);}
+window.addEventListener('resize',mgZoom);
+function mgOpen(){
+  if(mode!=='live'){alert('Switch to Live trip first (More tab), so the magazine uses your real entries.');return;}
+  MG.on=true;MG.step=MG.ph.length?'review':'pick';const el=document.getElementById('mag');el.classList.add('on');document.body.style.overflow='hidden';el.scrollTop=0;mgRender();
+}
+function mgClose(){MG.on=false;const el=document.getElementById('mag');el.classList.remove('on');document.body.style.overflow='';}
+async function mgAdd(files){
+  const room=MG_MAX-MG.ph.length;let list=[...files].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|heic)$/i.test(f.name));
+  if(!list.length)return;if(list.length>room){MG.msg='You can use '+MG_MAX+' photos, so I took the first '+room+'.';list=list.slice(0,room);}else MG.msg='';
+  if(room<=0){MG.msg='Already at '+MG_MAX+' photos. Remove one to add another.';mgRender();return;}
+  let bad=0,gps=0;
+  for(let i=0;i<list.length;i++){const f=list[i];MG.busy='Preparing photo '+(i+1)+' of '+list.length+'...';mgRender();
+    try{const buf=await f.arrayBuffer(),ex=mgExif(buf);let t=ex.t||null,ts='exif';
+      if(!t&&f.lastModified){t=isoOf(Math.floor(f.lastModified/60000)+330);ts='file';}
+      const e=await mgEncode(f,1800,.82,360);
+      const p={id:'ph'+Date.now().toString(36)+i,big:e.big,th:e.th,t,ts,lat:ex.lat==null?null:ex.lat,lng:ex.lng==null?null:ex.lng,cap:'',name:f.name};
+      if(p.lat!=null)gps++;mgPlace(p);MG.ph.push(p);
+    }catch(x){bad++;}}
+  MG.busy='';MG.step='review';
+  MG.msg=(MG.msg?MG.msg+' ':'')+(gps<list.length-bad?(list.length-bad-gps)+' photo'+((list.length-bad-gps)>1?'s have':' has')+' no saved location, so I placed '+((list.length-bad-gps)>1?'them':'it')+' by time. To keep locations, pick photos through Files or Browse instead of the Photos picker. ':'')+(bad?bad+' could not be read (HEIC files are not supported, try JPEG). ':'');
+  mgRender();
+}
+document.addEventListener('change',e=>{const t=e.target;if(!t)return;
+  if(t.id==='magFiles'){const fs=t.files;mgAdd(fs);return;}
+  if(t.dataset&&t.dataset.mgSel){const p=MG.ph[+t.dataset.i];if(!p)return;
+    if(t.dataset.mgSel==='day'){p.day=+t.value;const st=DAYS[p.day].stops,n=p.t?minOfIso(p.t):null;let pick=st[0];if(n!=null&&mgDayOf(p.t)===p.day)st.forEach(s=>{if(s.min<=n)pick=s;});p.sid=pick.id;p.lat=null;p.lng=null;p.how='manual';p.dist=0;}
+    else{p.sid=t.value||null;p.how='manual';p.dist=0;if(p.sid){const s=mgStop(p.sid);if(s){p.lat=s.ll[0];p.lng=s.ll[1];}}else{p.lat=null;p.lng=null;}}
+    mgRender();}});
+document.addEventListener('input',e=>{const t=e.target;if(!t)return;
+  if(t.dataset&&t.dataset.mgCap!=null){const p=MG.ph[+t.dataset.mgCap];if(p)p.cap=t.value.slice(0,80);}
+  else if(t.id==='mgT')MG.title=t.value;else if(t.id==='mgS')MG.sub=t.value;else if(t.id==='mgC')MG.crew=t.value;});
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-mg]');if(!t)return;const a=t.dataset.mg,k=+t.dataset.i;
+  if(a==='open')mgOpen();else if(a==='close')mgClose();
+  else if(a==='rm'){MG.ph.splice(k,1);if(MG.cover&&!MG.ph.some(p=>p.id===MG.cover))MG.cover=null;mgRender();}
+  else if(a==='cover'){MG.cover=MG.ph[k].id;mgRender();}
+  else if(a==='make'){MG.err='';MG.busy='Building your magazine...';mgRender();setTimeout(()=>{try{MG.pages=mgBuild();MG.step='preview';MG.busy='';mgRender();document.getElementById('mag').scrollTop=0;}catch(x){MG.busy='';MG.err='Could not build the magazine: '+(x&&x.message||x);mgRender();}},60);}
+  else if(a==='back'){MG.step='review';mgRender();}
+  else if(a==='print'){window.print();}
+});
+
 </script>
 </body>
 </html>
